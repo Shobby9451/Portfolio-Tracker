@@ -1,5 +1,21 @@
-# TITLE
-## SubTitle!
+# CPSC 210 Project: Creating a Stock Portfolio Tracker
+## SubTitle! Beginner-friendly portfolio tracking, without an annoying spreadsheet!
+
+What this application does:
+
+This is a software application meant for those who are unfamiliar with stock and portfolio mechanics. The user can input their holdings and historical cost, then the application helps the user calculate useful metrics such as current unrealized returns, total porfolio value, portfolio weights, and other useful functions. Again, this software application is meant to be easy to use, with simple but important functions to help the user make investment decisions with real insights.
+
+Who is this application for: 
+
+This application is mainly targeted towards beginner investors as well as investors that have a more sophisticated understanding of portfolio mechanics. While there are several existing applications that help provide portfolio overviews and statistics, this application is meant to be customizable and gives the user direct control over the portfolio math, appealing to investors that don't want to take a brokerages's bundled 
+dashboard as a black box.
+
+Why is this application useful:
+
+Investing is a terribly misunderstood life-long skill that many people still believe requires a major in finance to begin. This application serves as easy-to-use alternative to many existing portfolio apps without all the complex data, charts, and information overload. 
+
+## User Interview Section
+
 
 This file is where you will capture details about your 210 project. 
 
