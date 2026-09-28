@@ -16,6 +16,12 @@ Investing is a terribly misunderstood life-long skill that many people still bel
 
 ## User Interview Section
 
+Interviewee: 3rd year Computer Engineering Student at UBC
+
+What I learned: 
+
+My friend was largely unaware of what investing really is and how to get started. After explaining a rundown of what this application does, he asked a questions about the capabilities of the software. These questions were about knowing the if he made or lost money overall, what he actually owns, if it is bad if he puts all his money into one stock, etc. This helped me learn that my application had to be simple to understand and include explanations on what the functions do itself in plain english, not financial jargon. 
+
 
 This file is where you will capture details about your 210 project. 
 
