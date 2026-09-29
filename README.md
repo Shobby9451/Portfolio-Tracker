@@ -22,8 +22,27 @@ What I learned:
 
 My friend was largely unaware of what investing really is and how to get started. After explaining a rundown of what this application does, he asked a questions about the capabilities of the software. These questions were about knowing the if he made or lost money overall, what he actually owns, if it is bad if he puts all his money into one stock, etc. This helped me learn that my application had to be simple to understand and include explanations on what the functions do itself in plain english, not financial jargon. 
 
+## User Stories 
+
+### Story 1: Viewing the Holdings in My Portfolio
+
+#### Statement: 
+
+As a beginner investor, I want to be able to see the symbols, security names, share counts, and average prices, so I can see what I own at a quick glance
+
+#### Success Criteria 
+
+- Given a portfolio with a 10 shares of NVDA with an average cost of $200 dollars and 5 shares of MSFT with an average cost of $300 dollars, when I view my holdings, I see both holdings with the correct symbol, security name, share count, and average price.
+
+- Given a empty portfolio, when I view my holdings, I see an empty list.
+
+#### Error Criteria 
+
+- Given a portfolio with only NVDA, when I view my holdings for TSLA, I get an error and a message that TSLA does not exist in my porfolio
 
 This file is where you will capture details about your 210 project. 
+
+### Statement 
 
 ### Project Specification
 
