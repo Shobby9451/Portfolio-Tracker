@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { Holding, makeHolding, Result } from "../src/portfolio";
+import { Holding, makeHolding, makePortfolio, Result } from "../src/portfolio";
 
 describe("makeHoldings tests", () => {
 	test("makeHoldings successfully makes a new holding", () =>
@@ -23,4 +23,29 @@ describe("makeHoldings tests", () => {
 			ok: false,
 			error: "average cost per share cannot be zero or negative",
 		}));
+});
+
+describe("makePorfolio tests", () => {
+	test("makePortfolio successfully makes a new portfolio", () =>
+		expect(
+			makePortfolio([
+				{ symbol: "NVDA", shares: 10, avgCostPerShare: 200 },
+				{ symbol: "MSFT", shares: 10, avgCostPerShare: 300 },
+			]),
+		).toEqual({
+			ok: true,
+			value: {
+				holdings: [
+					{ symbol: "NVDA", shares: 10, avgCostPerShare: 200 },
+					{ symbol: "MSFT", shares: 10, avgCostPerShare: 300 },
+				],
+			},
+		}));
+	test("returns error when there is a duplicate stock in our holdings list", () =>
+		expect(
+			makePortfolio([
+				{ symbol: "NVDA", shares: 10, avgCostPerShare: 200 },
+				{ symbol: "NVDA", shares: 10, avgCostPerShare: 300 },
+			]),
+		).toEqual({ ok: false, error: "portfolio cannot have duplicate securities" }));
 });
