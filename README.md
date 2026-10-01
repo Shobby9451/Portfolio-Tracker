@@ -38,13 +38,63 @@ As a beginner investor, I want to be able to see the symbols, security names, sh
 
 #### Error Criteria 
 
-- Given a portfolio with only NVDA, when I view my holdings for TSLA, I get an error and a message that TSLA does not exist in my porfolio
+- Given a portfolio with only NVDA, when I view my holdings for TSLA, I get an error and a message that TSLA does not exist in my porfolio.
 
 This file is where you will capture details about your 210 project. 
 
-### Statement 
+### Story 2: Buying Shares
 
+#### Statement 
+
+As a beginner investor, I want to record the buying of new shares, either shares of a security I already own, or securities that I do not own yet. My porfolio will then reflect my what I own. 
+
+#### Success Criteria
+
+- Given a holding a 10 NVDA shares at the average costs of $180 dollars, when I purchase 10 more shares at the average cost of $200 dollars, my porfolio holdings show 20 shares at the average cost of $200 dollars.
+
+- Given a porfolio with no holdings, when I purchase 5 shares of MSFT at the average cost of $400 dollars, my porfolio shows my new MSFT holding with 5 shares at the average oost of $400 dollars.
+
+#### Error Criteria
+
+- Given any portfolio, when I purchase zero or a negative number of shares, an error message is returned, the purchase is rejected, and my portfolio is unchanged.
+
+- Given any porfolio, when I purchase securities at a negative price, an error message is returned, the purchase is rejected, and my portfolio is unchanged.
+
+### Story 3: Selling Shares
+
+#### Statement
+
+As a beginner investor, I want to record selling shares, so my porfolio is accurate when I reduce my stock positions.
+
+#### Success Criteria
+
+- Given a holding of 10 NVDA shares, when I sell 4 shares, then the holding shows 6 shares with the average cost unchanged.
+
+- Given a holding of 10 NVDA shares, when I sell all 10 shares, then the holding is removed from the portfolio.
+
+#### Error Criteria
+
+- Given a holding of 10 NVDA shares, when I try to sell 15 shares, then the sale is rejected and the holding still shows 10 shares.
+
+- Given a portfolio with no TSLA holding, when I try to sell TSLA shares, then the sale is rejected with an unknown-symbol error.
+
+#### Story 4: Viewing Weights and Returns
+
+As a beginner investor, I want to see each holding's weight and my overall return explained in plain language, so that I can tell whether I'm making money and how concentrated I am.
+
+#### Success Criteria
+
+- Given 10 NVDA shares (avg cost $180) and 10 MSFT shares (avg cost $400), with current prices of $200 for NVDA and $400 for MSFT, when I view my portfolio summary, then the total value is $6,000, the NVDA weight is 33.3%, the MSFT weight is 66.7%, and the weights sum to 100%.
+
+- Given the same portfolio, when I view my returns, then the dollar return is $200 and the percentage return is 3.45%.
+
+#### Error Criteria
+
+- Given a portfolio where a holding is missing its current price, when I view the summary, then the calculation is rejected with a missing-price error instead of silently treating the price as zero.
+ 
 ### Project Specification
+
+
 
 The project specifications can be found in [ELMS](https://elms.ltic.ubc.ca/#/2026w1/cpsc-210/project).
 
