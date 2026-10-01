@@ -86,3 +86,46 @@ export function makePortfolio(holdings: Holding[]): Result<Portfolio, string> {
 
 	return { ok: true, value: { holdings: holdings } };
 }
+
+// STORY 1 FUNCTIONS
+
+/**
+ * Returns a fresh list of all porfolio holdings
+ *
+ * Preconditions:
+ * - Portfolio satisfies all Portfolio invariants
+ *
+ * Postconditions:
+ * - returns a list of valid holdings
+ *
+ * @param portfolio the portfolio we want to obtain fresh array of holdings from
+ * @returns the a list of all holdings in portfolio, or an empty list if an empty portfolio
+ */
+export function getHoldings(portfolio: Portfolio): Holding[] {
+	if (portfolio.holdings.length === 0) {
+		return [];
+	} else {
+		return portfolio.holdings;
+	}
+}
+
+/**
+ * Returns a the specific holding from a portfolio given a stock symbol or error message
+ *
+ * Preconditions:
+ * - Portfolio satisfies all Portfolio invariants
+ *
+ * Postconditions:
+ *
+ *
+ * @param portfolio the portfolio we want to obtain fresh array of holdings from
+ * @param symbol the stock symbol we are looking for in our portfolio
+ * @returns returns the holding of the stock we are looking for or an error message
+ */
+export function findHolding(portfolio: Portfolio, symbol: string): Result<Holding, string> {
+	if (portfolio.holdings.find((holding: Holding) => holding.symbol === symbol) === undefined) {
+		return { ok: false, error: "stock does not exist in current porfolio" };
+	} else {
+		return { ok: true, value: portfolio.holdings.find((holding: Holding) => holding.symbol === symbol)! };
+	}
+}
