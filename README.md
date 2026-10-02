@@ -20,7 +20,7 @@ Interviewee: 3rd year Computer Engineering Student at UBC
 
 What I learned: 
 
-My friend was largely unaware of what investing really is and how to get started. After explaining a rundown of what this application does, he asked a questions about the capabilities of the software. These questions were about knowing the if he made or lost money overall, what he actually owns, if it is bad if he puts all his money into one stock, etc. This helped me learn that my application had to be simple to understand and include explanations on what the functions do itself in plain english, not financial jargon. 
+My friend was largely unaware of what investing really is and how to get started. After explaining a rundown of what this application does, he asked a questions about the capabilities of the software. These questions were about knowing the if he made or lost money overall, what he actually owns, if it is bad if he puts all his money into one stock, etc. This helped me learn that my application had to be simple to understand and include explanations on what the functions do itself in plain english, not financial jargon. As a wrote my stories and use cases of my functions in plain and easy to understand language.
 
 ## User Stories 
 
@@ -28,7 +28,7 @@ My friend was largely unaware of what investing really is and how to get started
 
 #### Statement: 
 
-As a beginner investor, I want to be able to see the symbols, share counts, and average prices, so I can see what I own at a quick glance
+> As a beginner investor, I want to be able to see the symbols, share counts, and average prices, so I can see what I own at a quick glance
 
 #### Success Criteria 
 
@@ -44,7 +44,7 @@ As a beginner investor, I want to be able to see the symbols, share counts, and 
 
 #### Statement 
 
-As a beginner investor, I want to record the buying of new shares, either shares of a security I already own, or securities that I do not own yet. My porfolio will then reflect what I own. 
+> As a beginner investor, I want to record the buying of new shares, either shares of a security I already own, or securities that I do not own yet, so that my porfolio will then reflect what I own. 
 
 #### Success Criteria
 
@@ -62,7 +62,7 @@ As a beginner investor, I want to record the buying of new shares, either shares
 
 #### Statement
 
-As a beginner investor, I want to record selling shares, so my porfolio is accurate when I reduce my stock positions.
+> As a beginner investor, I want to record selling shares, so my porfolio is accurate when I reduce my stock positions.
 
 #### Success Criteria
 
@@ -76,9 +76,11 @@ As a beginner investor, I want to record selling shares, so my porfolio is accur
 
 - Given a portfolio with no TSLA holding, when I try to sell TSLA shares, then the sale is rejected with an unknown-symbol error.
 
-#### Story 4: Viewing Weights and Returns
+### Story 4: Viewing Weights and Returns
 
-As a beginner investor, I want to see each holding's weight and my overall return explained in plain language, so that I can tell whether I'm making money and how concentrated I am.
+#### Statement
+
+> As a beginner investor, I want to see each holding's weight and my overall return explained in plain language, so that I can tell whether I'm making money and how concentrated I am.
 
 #### Success Criteria
 
