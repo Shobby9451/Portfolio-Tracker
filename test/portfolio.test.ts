@@ -8,6 +8,7 @@ import {
 	makePortfolio,
 	Portfolio,
 	Result,
+	sellShares,
 } from "../src/portfolio";
 
 describe("makeHoldings tests", () => {
@@ -160,4 +161,46 @@ describe("buyShares tests", () => {
 		expect(buyShares(portfolio1, "NVDA", 10, 0)).toEqual({ ok: false, error: "price cannot be zero or negative" }));
 	test("returns error message when price is negative", () =>
 		expect(buyShares(portfolio1, "NVDA", 10, -1)).toEqual({ ok: false, error: "price cannot be zero or negative" }));
+});
+
+// STORY 3 TESTS
+
+describe("sellShares tests", () => {
+	test("selling all shares of an existing holding", () =>
+		expect(sellShares(portfolio1, "NVDA", 10)).toEqual({
+			ok: true,
+			value: {
+				holdings: [{ symbol: "MSFT", shares: 10, avgCostPerShare: 300 }],
+			},
+		}));
+	test("selling a partial amount of shares of an existing holding", () =>
+		expect(sellShares(portfolio1, "NVDA", 5)).toEqual({
+			ok: true,
+			value: {
+				holdings: [
+					{ symbol: "NVDA", shares: 5, avgCostPerShare: 200 },
+					{ symbol: "MSFT", shares: 10, avgCostPerShare: 300 },
+				],
+			},
+		}));
+	test("selling more shares than you own ", () =>
+		expect(sellShares(portfolio1, "NVDA", 100)).toEqual({
+			ok: false,
+			error: "cannot sell more shares than you own",
+		}));
+	test("selling zero shares", () =>
+		expect(sellShares(portfolio1, "NVDA", 0)).toEqual({
+			ok: false,
+			error: "cannot sell zero or negative shares",
+		}));
+	test("selling a negative amount of shares", () =>
+		expect(sellShares(portfolio1, "NVDA", -1)).toEqual({
+			ok: false,
+			error: "cannot sell zero or negative shares",
+		}));
+	test("selling shares from a security you don't own", () =>
+		expect(sellShares(portfolio1, "TSLA", 10)).toEqual({
+			ok: false,
+			error: "cannot sell shares from a security you do not own",
+		}));
 });

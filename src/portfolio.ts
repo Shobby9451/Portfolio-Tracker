@@ -128,11 +128,11 @@ export function getHoldings(portfolio: Portfolio): Holding[] {
  * @returns returns the holding of the stock we are looking for or an error message
  */
 export function findHolding(portfolio: Portfolio, symbol: string): Result<Holding, string> {
-    const found = portfolio.holdings.find((h) => h.symbol === symbol);
-    if (found === undefined) {
-        return { ok: false, error: "stock does not exist in current portfolio" };
-    }
-    return { ok: true, value: { ...found } };
+	const found = portfolio.holdings.find((h) => h.symbol === symbol);
+	if (found === undefined) {
+		return { ok: false, error: "stock does not exist in current portfolio" };
+	}
+	return { ok: true, value: { ...found } };
 }
 
 // STORY 2 FUNCTIONS
@@ -165,17 +165,56 @@ export function buyShares(
 		return { ok: false, error: "number of shares cannot be zero or negative" };
 	} else if (price <= 0) {
 		return { ok: false, error: "price cannot be zero or negative" };
-    } else if (portfolio.holdings.length === 0) {
-        return { ok: true, value: {holdings: [unwrap(makeHolding(symbol, shares, price))]}}
+	} else if (portfolio.holdings.length === 0) {
+		return { ok: true, value: { holdings: [unwrap(makeHolding(symbol, shares, price))] } };
 	} else if (findHolding(portfolio, symbol).ok === true) {
-		const updated = portfolio.holdings.map((h) => {
-			if (h.symbol !== symbol) return h;
-			const newShares = h.shares + shares;
-			const newAvg = (h.shares * h.avgCostPerShare + shares * price) / newShares;
-			return { symbol: h.symbol, shares: newShares, avgCostPerShare: newAvg };
+		const updated = portfolio.holdings.map((holding: Holding) => {
+			if (holding.symbol !== symbol) return holding;
+			const newShares = holding.shares + shares;
+			const newAvg = (holding.shares * holding.avgCostPerShare + shares * price) / newShares;
+			return { symbol: holding.symbol, shares: newShares, avgCostPerShare: newAvg };
 		});
 		return { ok: true, value: { holdings: updated } };
 	} else {
 		return { ok: true, value: { holdings: [...portfolio.holdings, unwrap(makeHolding(symbol, shares, price))] } };
+	}
+}
+
+// STORY 3 Functions
+
+/**
+ * Selling shares from the holdings of our portfolio
+ *
+ * Preconditions:
+ * - Portfolio satisfies all Portfolio invariants
+ *
+ * Postconditions:
+ *
+ *
+ * @param portfolio the portfolio we are selling shares from
+ * @param symbol the symbol of the stock we are selling
+ * @param shares the number of shares of the stock we are selling
+ * @returns an updated portfolio of with our reduced positions, or error message
+ */
+
+export function sellShares(portfolio: Portfolio, symbol: string, shares: number): Result<Portfolio, string> {
+	const found = findHolding(portfolio, symbol);
+	if (shares <= 0) {
+		return { ok: false, error: "cannot sell zero or negative shares" };
+	} else if (found.ok === false) {
+		return { ok: false, error: "cannot sell shares from a security you do not own" };
+	} else if (found.value.shares < shares) {
+		return { ok: false, error: "cannot sell more shares than you own" };
+	} else if (found.value.shares === shares) {
+		return {
+			ok: true,
+			value: { holdings: portfolio.holdings.filter((holding: Holding) => holding.symbol !== symbol) },
+		};
+	} else {
+		const updated = portfolio.holdings.map((holding: Holding) => {
+			if (holding.symbol !== symbol) return holding;
+			return { symbol: holding.symbol, shares: holding.shares - shares, avgCostPerShare: holding.avgCostPerShare };
+		});
+		return { ok: true, value: { holdings: updated } };
 	}
 }
