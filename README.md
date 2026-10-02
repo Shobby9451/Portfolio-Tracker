@@ -1,5 +1,5 @@
 # CPSC 210 Project: Creating a Stock Portfolio Tracker
-## SubTitle! Beginner-friendly portfolio tracking, without an annoying spreadsheet!
+## Beginner-friendly portfolio tracking, without an annoying spreadsheet!
 
 What this application does:
 
@@ -28,31 +28,29 @@ My friend was largely unaware of what investing really is and how to get started
 
 #### Statement: 
 
-As a beginner investor, I want to be able to see the symbols, security names, share counts, and average prices, so I can see what I own at a quick glance
+As a beginner investor, I want to be able to see the symbols, share counts, and average prices, so I can see what I own at a quick glance
 
 #### Success Criteria 
 
-- Given a portfolio with a 10 shares of NVDA with an average cost of $200 dollars and 5 shares of MSFT with an average cost of $300 dollars, when I view my holdings, I see both holdings with the correct symbol, security name, share count, and average price.
+- Given a portfolio with a 10 shares of NVDA with an average cost of $200 dollars and 5 shares of MSFT with an average cost of $300 dollars, when I view my holdings, I see both holdings with the correct symbol, share count, and average price.
 
 - Given a empty portfolio, when I view my holdings, I see an empty list.
 
 #### Error Criteria 
 
 - Given a portfolio with only NVDA, when I view my holdings for TSLA, I get an error and a message that TSLA does not exist in my porfolio.
-
-This file is where you will capture details about your 210 project. 
-
+ 
 ### Story 2: Buying Shares
 
 #### Statement 
 
-As a beginner investor, I want to record the buying of new shares, either shares of a security I already own, or securities that I do not own yet. My porfolio will then reflect my what I own. 
+As a beginner investor, I want to record the buying of new shares, either shares of a security I already own, or securities that I do not own yet. My porfolio will then reflect what I own. 
 
 #### Success Criteria
 
-- Given a holding a 10 NVDA shares at the average costs of $180 dollars, when I purchase 10 more shares at the average cost of $200 dollars, my porfolio holdings show 20 shares at the average cost of $200 dollars.
+- Given a holding a 10 NVDA shares at the average costs of $200 dollars, when I purchase 10 more shares at the average cost of $300 dollars, my porfolio holdings show 20 shares at the average cost of $250 dollars.
 
-- Given a porfolio with no holdings, when I purchase 5 shares of MSFT at the average cost of $400 dollars, my porfolio shows my new MSFT holding with 5 shares at the average oost of $400 dollars.
+- Given a porfolio with no holdings, when I purchase 5 shares of MSFT at the average cost of $400 dollars, my porfolio shows my new MSFT holding with 5 shares at the average cost of $400 dollars.
 
 #### Error Criteria
 
@@ -84,9 +82,9 @@ As a beginner investor, I want to see each holding's weight and my overall retur
 
 #### Success Criteria
 
-- Given 10 NVDA shares (avg cost $180) and 10 MSFT shares (avg cost $400), with current prices of $200 for NVDA and $400 for MSFT, when I view my portfolio summary, then the total value is $6,000, the NVDA weight is 33.3%, the MSFT weight is 66.7%, and the weights sum to 100%.
+- Given 10 NVDA shares (avg cost $200) and 10 MSFT shares (avg cost $300), with current prices of $250 for NVDA and $400 for MSFT, when I view my portfolio summary, then the total value is $6,500, the NVDA weight is 0.38, the MSFT weight is 0.62, and the weights sum to 1.
 
-- Given the same portfolio, when I view my returns, then the dollar return is $200 and the percentage return is 3.45%.
+- Given the same portfolio, when I view my returns, then the dollar return is $1500 and the percentage return is 0.3 (30%).
 
 #### Error Criteria
 
