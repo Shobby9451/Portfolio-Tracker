@@ -110,7 +110,7 @@ export function getHoldings(portfolio: Portfolio): Holding[] {
 	if (portfolio.holdings.length === 0) {
 		return [];
 	} else {
-		return portfolio.holdings;
+		return [...portfolio.holdings];
 	}
 }
 
@@ -196,7 +196,6 @@ export function buyShares(
  * @param shares the number of shares of the stock we are selling
  * @returns an updated portfolio of with our reduced positions, or error message
  */
-
 export function sellShares(portfolio: Portfolio, symbol: string, shares: number): Result<Portfolio, string> {
 	const found = findHolding(portfolio, symbol);
 	if (shares <= 0) {
@@ -216,5 +215,107 @@ export function sellShares(portfolio: Portfolio, symbol: string, shares: number)
 			return { symbol: holding.symbol, shares: holding.shares - shares, avgCostPerShare: holding.avgCostPerShare };
 		});
 		return { ok: true, value: { holdings: updated } };
+	}
+}
+
+// STORY 4 Functions
+
+// current price per share with the key of the associated stock symbol
+// This data type is for caller supplied current prices, later iterations of this
+// software can use APIs to supply the current stock prices online
+
+export type Prices = Record<string, number>;
+
+/**
+ * Calculating the total value of my stock portfolio
+ *
+ * Preconditions:
+ * - Portfolio satisfies all Portfolio invariants
+ *
+ * Postconditions:
+ *
+ *
+ * @param portfolio the portfolio we are calculating our total
+ * @param prices the current prices of our respective holdings
+ * @returns the total value of stock portfolio in USD, or error message
+ */
+export function getTotalValue(portfolio: Portfolio, prices: Prices): Result<number, string> {
+	if (portfolio.holdings.length === 0) {
+		return { ok: false, error: "portfolio holdings cannot be empty" };
+	}
+	let totalvalue = 0;
+	for (const holding of portfolio.holdings) {
+		const price = prices[holding.symbol];
+		if (price === undefined) {
+			return { ok: false, error: "missing current price for " + holding.symbol };
+		} else {
+			totalvalue = totalvalue + price * holding.shares;
+		}
+	}
+	return { ok: true, value: totalvalue };
+}
+
+/**
+ * Calculating the weight of every security in my portfolio,
+ * the weights should add up to 1
+ *
+ * Preconditions:
+ * - Portfolio satisfies all Portfolio invariants
+ *
+ * Postconditions:
+ *
+ *
+ * @param portfolio the we are calculating our stock weights from
+ * @param prices the current prices of our respective holdings
+ * @returns an record that shows each security and each respective weight, or an error message
+ *
+ */
+export function getWeights(portfolio: Portfolio, prices: Prices): Result<Record<string, number>, string> {
+	const total = getTotalValue(portfolio, prices);
+	if (portfolio.holdings.length === 0) {
+		return { ok: false, error: "portfolio holdings cannot be empty" };
+	} else if (!total.ok) {
+		return total;
+	} else {
+		const weights: Record<string, number> = {};
+		for (const holding of portfolio.holdings) {
+			weights[holding.symbol] = (holding.shares * prices[holding.symbol]) / total.value;
+		}
+		return { ok: true, value: weights };
+	}
+}
+
+/**
+ * Calculating total return of portfolio in dollars and in percentage
+ *
+ * Preconditions:
+ * - Portfolio satisfies all Portfolio invariants
+ *
+ * Postconditions:
+ *
+ *
+ * @param portfolio the portfolio we are calculating returns from
+ * @param prices the current prices of our respective holdings
+ * @returns a record that shows the dollar and percentage return, or error message
+ *
+ */
+export function getPortfolioReturns(
+	portfolio: Portfolio,
+	prices: Prices,
+): Result<{ dollarReturn: number; percentReturn: number }, string> {
+	const total = getTotalValue(portfolio, prices);
+	if (portfolio.holdings.length === 0) {
+		return { ok: false, error: "portfolio holdings cannot be empty" };
+	} else if (!total.ok) {
+		return total;
+	} else {
+		let totalcost = 0;
+		for (const holding of portfolio.holdings) {
+			totalcost = totalcost + holding.shares * holding.avgCostPerShare;
+		}
+		return {
+			ok: true,
+			value: { dollarReturn: total.value - totalcost, percentReturn: (total.value - totalcost) / totalcost },
+		};
 	}
 }
