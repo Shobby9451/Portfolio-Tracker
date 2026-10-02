@@ -12,6 +12,11 @@
 
 export type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
 
+export function unwrap<T, E>(result: Result<T, E>): T {
+	if (result.ok) return result.value;
+	throw new Error("unwrapped an error Result");
+}
+
 export type Holding = {
 	symbol: string; // symbol is a short abbreviation of the full stock name, usually with 4 letters, and all uppercase
 	shares: number; // shares is the number of shares we have of one stock
@@ -66,7 +71,7 @@ export type Portfolio = { holdings: Holding[] };
  *
  * Preconditions:
  * - holdings in list of holdings satisfy all Holding invariants
- * - holdings does not have duplicate stock symbols
+ *
  *
  * Postconditions:
  * - creates a portfolio that satisfies all Portfolio invariants
@@ -123,9 +128,54 @@ export function getHoldings(portfolio: Portfolio): Holding[] {
  * @returns returns the holding of the stock we are looking for or an error message
  */
 export function findHolding(portfolio: Portfolio, symbol: string): Result<Holding, string> {
-	if (portfolio.holdings.find((holding: Holding) => holding.symbol === symbol) === undefined) {
-		return { ok: false, error: "stock does not exist in current porfolio" };
+    const found = portfolio.holdings.find((h) => h.symbol === symbol);
+    if (found === undefined) {
+        return { ok: false, error: "stock does not exist in current portfolio" };
+    }
+    return { ok: true, value: { ...found } };
+}
+
+// STORY 2 FUNCTIONS
+
+/**
+ * Buying new shares into existing portfolio, either a new
+ * security or more shares of an existing holding
+ *
+ * Preconditions:
+ * - Portfolio satisfies all Portfolio invariants
+ *
+ * Postconditions:
+ *
+ *
+ * @param portfolio the portfolio we buy new shares into
+ * @param symbol the symbol of the stock we are buying
+ * @param shares the number of shares of the stock we are buying
+ * @param price the price per share of the stock we are buying
+ * @returns the a list of all holdings in portfolio, or an empty list if an empty portfolio
+ */
+export function buyShares(
+	portfolio: Portfolio,
+	symbol: string,
+	shares: number,
+	price: number,
+): Result<Portfolio, string> {
+	if (symbol === "") {
+		return { ok: false, error: "symbol cannot be empty" };
+	} else if (shares <= 0) {
+		return { ok: false, error: "number of shares cannot be zero or negative" };
+	} else if (price <= 0) {
+		return { ok: false, error: "price cannot be zero or negative" };
+    } else if (portfolio.holdings.length === 0) {
+        return { ok: true, value: {holdings: [unwrap(makeHolding(symbol, shares, price))]}}
+	} else if (findHolding(portfolio, symbol).ok === true) {
+		const updated = portfolio.holdings.map((h) => {
+			if (h.symbol !== symbol) return h;
+			const newShares = h.shares + shares;
+			const newAvg = (h.shares * h.avgCostPerShare + shares * price) / newShares;
+			return { symbol: h.symbol, shares: newShares, avgCostPerShare: newAvg };
+		});
+		return { ok: true, value: { holdings: updated } };
 	} else {
-		return { ok: true, value: portfolio.holdings.find((holding: Holding) => holding.symbol === symbol)! };
+		return { ok: true, value: { holdings: [...portfolio.holdings, unwrap(makeHolding(symbol, shares, price))] } };
 	}
 }

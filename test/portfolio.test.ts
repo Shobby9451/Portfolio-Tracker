@@ -1,5 +1,14 @@
 import { describe, expect, test } from "vitest";
-import { findHolding, getHoldings, Holding, makeHolding, makePortfolio, Result } from "../src/portfolio";
+import {
+	buyShares,
+	findHolding,
+	getHoldings,
+	Holding,
+	makeHolding,
+	makePortfolio,
+	Portfolio,
+	Result,
+} from "../src/portfolio";
 
 describe("makeHoldings tests", () => {
 	test("makeHoldings successfully makes a new holding", () =>
@@ -25,7 +34,7 @@ describe("makeHoldings tests", () => {
 		}));
 });
 
-describe("makePorfolio tests", () => {
+describe("makePortfolio tests", () => {
 	test("makePortfolio successfully makes a new portfolio", () =>
 		expect(
 			makePortfolio([
@@ -49,6 +58,8 @@ describe("makePorfolio tests", () => {
 			]),
 		).toEqual({ ok: false, error: "portfolio cannot have duplicate securities" }));
 });
+
+// STORY 1 TESTS
 
 describe("getHoldings tests", () => {
 	test("getHoldings succesfully creates fresh array of holdings under portfolio", () =>
@@ -90,5 +101,63 @@ describe("findHolding tests", () => {
 				},
 				"TSLA",
 			),
-		).toEqual({ ok: false, error: "stock does not exist in current porfolio" }));
+		).toEqual({ ok: false, error: "stock does not exist in current portfolio" }));
+});
+
+// STORY 2 TESTS
+
+const portfolio1: Portfolio = {
+	holdings: [
+		{ symbol: "NVDA", shares: 10, avgCostPerShare: 200 },
+		{ symbol: "MSFT", shares: 10, avgCostPerShare: 300 },
+	],
+};
+
+const emptyportfolio: Portfolio = { holdings: [] };
+
+describe("buyShares tests", () => {
+	test("buying more shares of an existing holding", () =>
+		expect(buyShares(portfolio1, "NVDA", 10, 300)).toEqual({
+			ok: true,
+			value: {
+				holdings: [
+					{ symbol: "NVDA", shares: 20, avgCostPerShare: 250 },
+					{ symbol: "MSFT", shares: 10, avgCostPerShare: 300 },
+				],
+			},
+		}));
+	test("buying shares into an empty portfolio", () =>
+		expect(buyShares(emptyportfolio, "NVDA", 10, 300)).toEqual({
+			ok: true,
+			value: {
+				holdings: [{ symbol: "NVDA", shares: 10, avgCostPerShare: 300 }],
+			},
+		}));
+	test("buying shares of a new stock position", () =>
+		expect(buyShares(portfolio1, "TSLA", 10, 350)).toEqual({
+			ok: true,
+			value: {
+				holdings: [
+					{ symbol: "NVDA", shares: 10, avgCostPerShare: 200 },
+					{ symbol: "MSFT", shares: 10, avgCostPerShare: 300 },
+					{ symbol: "TSLA", shares: 10, avgCostPerShare: 350 },
+				],
+			},
+		}));
+	test("returns error message when symbol is empty", () =>
+		expect(buyShares(portfolio1, "", 10, 200)).toEqual({ ok: false, error: "symbol cannot be empty" }));
+	test("returns error message when number of shares is zero", () =>
+		expect(buyShares(portfolio1, "NVDA", 0, 200)).toEqual({
+			ok: false,
+			error: "number of shares cannot be zero or negative",
+		}));
+	test("returns error message when number of shares is negative", () =>
+		expect(buyShares(portfolio1, "NVDA", -1, 200)).toEqual({
+			ok: false,
+			error: "number of shares cannot be zero or negative",
+		}));
+	test("returns error message when price is zero", () =>
+		expect(buyShares(portfolio1, "NVDA", 10, 0)).toEqual({ ok: false, error: "price cannot be zero or negative" }));
+	test("returns error message when price is negative", () =>
+		expect(buyShares(portfolio1, "NVDA", 10, -1)).toEqual({ ok: false, error: "price cannot be zero or negative" }));
 });
