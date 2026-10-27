@@ -91,10 +91,46 @@ My friend was largely unaware of what investing really is and how to get started
 #### Error Criteria
 
 - Given a portfolio where a holding is missing its current price, when I view the summary, then the calculation is rejected with a missing-price error instead of silently treating the price as zero.
+
+### Story 5: Saving Portfolio Holdings
+
+#### Statement 
+
+> As an investor that uses this software, I would like to save my holdings and my overall portfolio so I can continue to add/remove/calculate returns to my existing portfolio when I return.
+
+#### Success Criteria 
+
+- Given a portfolio that I have created or added/removed holdings from, the saved data reflects the changes that I have made.
+
+- Saving my portfolio requires no extra steps from me. The save occurs as part of the change itself.
+
+- After I restart the server, my portfolios and holdings are exactly the same as I left them.
+
+#### Error Criteria
+
+- If the data cannot be written, the server responds with a 500 error so I know that the save will not survive a restart instead of silently pretending that the data saved. 
+
+### Story 6: Loading and Restoring Portfolio Holdings 
+
+#### Statement 
+
+> As an investor using this software, I would like for my saved portfolios and holdings to be restored when the servers starts, so I can easily pick up where I left off.
+
+#### Success Criteria
+
+- On server startup with an existing save file, all portfolios and holdings are restored exactly how it was saved. This includes having the same tickers, shares, and accounts. 
+
+- On startup with no existing save file, my portfolios and holdings start empty instead of failing. 
+
+- Values such as returns, weights, and totals, are recalculated from the restored portfolios and holdings after loading. 
+
+#### Error Criteria
+
+- If the save file is unreadable, the server reports an error and does not start up with partial or corrupt the data.
+
+- If the save file we are reading in holds data that would break portfolio or holding invariants, the file is refused with an error and will not be loaded in.
  
 ### Project Specification
-
-
 
 The project specifications can be found in [ELMS](https://elms.ltic.ubc.ca/#/2026w1/cpsc-210/project).
 
