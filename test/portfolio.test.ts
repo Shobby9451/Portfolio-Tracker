@@ -1,69 +1,52 @@
 import { describe, expect, test } from "vitest";
-import {
-	buyShares,
-	findHolding,
-	getHoldings,
-	getPortfolioReturns,
-	getTotalValue,
-	getWeights,
-	HoldingClass,
-	makeHolding,
-	makePortfolio,
-	Portfolio,
-	PortfolioClass,
-	Prices,
-	sellShares,
-} from "../src/portfolio";
+import { Holding, Portfolio, Prices } from "../src/portfolio";
 
-describe("HoldingClass Constructor tests", () => {
+describe("Holding Constructor tests", () => {
 	test("constructor successfully makes a new HoldingClass", () => {
-		const holding = new HoldingClass("NVDA", 10, 200);
+		const holding = new Holding("NVDA", 10, 200);
 		expect(holding.symbol).toEqual("NVDA");
 		expect(holding.shares).toEqual(10);
 		expect(holding.avgCostPerShare).toEqual(200);
 	});
 	test("throws error when symbol is empty", () =>
-		expect(() => new HoldingClass("", 100, 100)).toThrow("symbol cannot be empty"));
+		expect(() => new Holding("", 100, 100)).toThrow("symbol cannot be empty"));
 	test("throws error when shares is zero", () =>
-		expect(() => new HoldingClass("NVDA", 0, 100)).toThrow("shares cannot be zero or negative"));
+		expect(() => new Holding("NVDA", 0, 100)).toThrow("shares cannot be zero or negative"));
 	test("throws error when shares is negative", () =>
-		expect(() => new HoldingClass("NVDA", -1, 100)).toThrow("shares cannot be zero or negative"));
+		expect(() => new Holding("NVDA", -1, 100)).toThrow("shares cannot be zero or negative"));
 	test("throws error when average cost is zero", () =>
-		expect(() => new HoldingClass("NVDA", 10, 0)).toThrow("average cost per share cannot be zero or negative"));
+		expect(() => new Holding("NVDA", 10, 0)).toThrow("average cost per share cannot be zero or negative"));
 	test("returns error when average cost is negative", () =>
-		expect(() => new HoldingClass("NVDA", 10, -1)).toThrow("average cost per share cannot be zero or negative"));
+		expect(() => new Holding("NVDA", 10, -1)).toThrow("average cost per share cannot be zero or negative"));
 });
 
-describe("PortfolioClass constructor tests", () => {
+describe("Portfolio constructor tests", () => {
 	test("constructor successfully makes a new portfolio", () => {
-		const portfolio = new PortfolioClass([new HoldingClass("NVDA", 10, 200), new HoldingClass("MSFT", 10, 300)]);
-		expect(portfolio.holdings).toEqual([new HoldingClass("NVDA", 10, 200), new HoldingClass("MSFT", 10, 300)]);
+		const portfolio = new Portfolio([new Holding("NVDA", 10, 200), new Holding("MSFT", 10, 300)]);
+		expect(portfolio.holdings).toEqual([new Holding("NVDA", 10, 200), new Holding("MSFT", 10, 300)]);
 	});
-
-	test("returns error when there is a duplicate stock in our holdings list", () => {;
-		expect(() => new PortfolioClass([new HoldingClass("NVDA", 10, 200), new HoldingClass("NVDA", 10, 300)])).to.throw("portfolio cannot have duplicate securities");
+	test("returns error when there is a duplicate stock in our holdings list", () => {
+		expect(() => new Portfolio([new Holding("NVDA", 10, 200), new Holding("NVDA", 10, 300)])).to.throw(
+			"portfolio cannot have duplicate securities",
+		);
 	});
 });
 // STORY 1 TESTS REFACTORED
 
 describe("getHoldings method tests", () => {
 	test("getHoldings succesfully creates fresh array of holdings under portfolio", () => {
-		const portfolio = new PortfolioClass([new HoldingClass("NVDA", 10, 200), new HoldingClass("MSFT", 10, 300)]);
-		expect(portfolio.holdings).toEqual([new HoldingClass("NVDA", 10, 200), new HoldingClass("MSFT", 10, 300)])})
-
+		const portfolio = new Portfolio([new Holding("NVDA", 10, 200), new Holding("MSFT", 10, 300)]);
+		expect(portfolio.holdings).toEqual([new Holding("NVDA", 10, 200), new Holding("MSFT", 10, 300)]);
+	});
 	test("returns an empty holdings list if portfolio is empty", () => {
-		const portfolio = new PortfolioClass([])
-		expect(portfolio.holdings).toEqual([])
-		
-	})
+		const portfolio = new Portfolio([]);
+		expect(portfolio.holdings).toEqual([]);
+	});
 });
 
 describe("findHolding method tests", () => {
 	test("findHolding successfully finds an existing holding in our portfolio", () => {
-		const portfolio = new PortfolioClass([
-			new HoldingClass("NVDA", 10, 200),
-			new HoldingClass("MSFT", 10, 300),
-		]);
+		const portfolio = new Portfolio([new Holding("NVDA", 10, 200), new Holding("MSFT", 10, 300)]);
 		const result = portfolio.findHolding("NVDA"); // returns result with value of HoldingClass
 		expect(result.ok).toEqual(true);
 		if (result.ok === true) {
@@ -73,10 +56,7 @@ describe("findHolding method tests", () => {
 		}
 	});
 	test("returns error when stock we are trying to find is not in our portfolio", () => {
-		const portfolio = new PortfolioClass([
-			new HoldingClass("NVDA", 10, 200),
-			new HoldingClass("MSFT", 10, 300),
-		]);
+		const portfolio = new Portfolio([new Holding("NVDA", 10, 200), new Holding("MSFT", 10, 300)]);
 		expect(portfolio.findHolding("TSLA")).toEqual({
 			ok: false,
 			error: "stock does not exist in current portfolio",
@@ -86,12 +66,9 @@ describe("findHolding method tests", () => {
 
 // STORY 2 TESTS REFACTORED
 
-const portfolio1 = new PortfolioClass([
-	new HoldingClass("NVDA", 10, 200),
-	new HoldingClass("MSFT", 10, 300),
-]);
+const portfolio1 = new Portfolio([new Holding("NVDA", 10, 200), new Holding("MSFT", 10, 300)]);
 
-const emptyportfolio = new PortfolioClass([]);
+const emptyportfolio = new Portfolio([]);
 
 describe("buyShares method tests", () => {
 	test("buying more shares of an existing holding", () => {
@@ -114,7 +91,7 @@ describe("buyShares method tests", () => {
 		const result = emptyportfolio.buyShares("NVDA", 10, 300);
 		expect(result.ok).toEqual(true);
 		if (result.ok === true) {
-			expect(result.value.holdings).toEqual([new HoldingClass("NVDA", 10, 300)]);
+			expect(result.value.holdings).toEqual([new Holding("NVDA", 10, 300)]);
 		}
 	});
 	test("buying shares of a new stock position", () => {
@@ -152,43 +129,55 @@ describe("buyShares method tests", () => {
 		expect(portfolio1.buyShares("NVDA", 10, -1)).toEqual({ ok: false, error: "price cannot be zero or negative" }));
 });
 
-// STORY 3 TESTS
+// STORY 3 TESTS REFACTORED
 
-describe("sellShares tests", () => {
-	test("selling all shares of an existing holding", () =>
-		expect(sellShares(portfolio1, "NVDA", 10)).toEqual({
-			ok: true,
-			value: {
-				holdings: [{ symbol: "MSFT", shares: 10, avgCostPerShare: 300 }],
-			},
-		}));
-	test("selling a partial amount of shares of an existing holding", () =>
-		expect(sellShares(portfolio1, "NVDA", 4)).toEqual({
-			ok: true,
-			value: {
-				holdings: [
-					{ symbol: "NVDA", shares: 6, avgCostPerShare: 200 },
-					{ symbol: "MSFT", shares: 10, avgCostPerShare: 300 },
-				],
-			},
-		}));
+describe("sellShares methods tests", () => {
+	test("selling all shares of an existing holding", () => {
+		const result = portfolio1.sellShares("NVDA", 10);
+		expect(result.ok).toBe(true);
+		if (result.ok === true) {
+			expect(
+				result.value.holdings.map((h) => ({
+					symbol: h.symbol,
+					shares: h.shares,
+					avgCostPerShare: h.avgCostPerShare,
+				})),
+			).toEqual([{ symbol: "MSFT", shares: 10, avgCostPerShare: 300 }]);
+		}
+	});
+	test("selling a partial amount of shares of an existing holding", () => {
+		const result = portfolio1.sellShares("NVDA", 4);
+		expect(result.ok).toBe(true);
+		if (result.ok === true) {
+			expect(
+				result.value.holdings.map((h) => ({
+					symbol: h.symbol,
+					shares: h.shares,
+					avgCostPerShare: h.avgCostPerShare,
+				})),
+			).toEqual([
+				{ symbol: "NVDA", shares: 6, avgCostPerShare: 200 },
+				{ symbol: "MSFT", shares: 10, avgCostPerShare: 300 },
+			]);
+		}
+	});
 	test("selling more shares than you own ", () =>
-		expect(sellShares(portfolio1, "NVDA", 100)).toEqual({
+		expect(portfolio1.sellShares("NVDA", 100)).toEqual({
 			ok: false,
 			error: "cannot sell more shares than you own",
 		}));
 	test("selling zero shares", () =>
-		expect(sellShares(portfolio1, "NVDA", 0)).toEqual({
+		expect(portfolio1.sellShares("NVDA", 0)).toEqual({
 			ok: false,
 			error: "cannot sell zero or negative shares",
 		}));
 	test("selling a negative amount of shares", () =>
-		expect(sellShares(portfolio1, "NVDA", -1)).toEqual({
+		expect(portfolio1.sellShares("NVDA", -1)).toEqual({
 			ok: false,
 			error: "cannot sell zero or negative shares",
 		}));
 	test("selling shares from a security you don't own", () =>
-		expect(sellShares(portfolio1, "TSLA", 10)).toEqual({
+		expect(portfolio1.sellShares("TSLA", 10)).toEqual({
 			ok: false,
 			error: "cannot sell shares from a security you do not own",
 		}));
@@ -199,20 +188,23 @@ describe("sellShares tests", () => {
 const currentprices1: Prices = { NVDA: 250, MSFT: 400 };
 
 describe("getTotalValue tests", () => {
-	test("obtain total value of porfolio1", () =>
-		expect(getTotalValue(portfolio1, currentprices1)).toEqual({ ok: true, value: 6500 }));
-	test("error occurs when stock symbol in our portfolio is missing in prices", () =>
-		expect(getTotalValue(portfolio1, { NVDA: 250 })).toEqual({ ok: false, error: "missing current price for MSFT" }));
-	test("error occurs when portfolio is empty", () =>
-		expect(getTotalValue({ holdings: [] }, currentprices1)).toEqual({
+	test("calculates the total value of a portfolio", () =>
+		expect(portfolio1.getTotalValue({ NVDA: 250, MSFT: 350 })).toEqual({ ok: true, value: 6000 }));
+	test("returns error when portfolio holdings are empty", () =>
+		expect(emptyportfolio.getTotalValue({ NVDA: 250 })).toEqual({
 			ok: false,
 			error: "portfolio holdings cannot be empty",
+		}));
+	test("returns error when a current price is missing", () =>
+		expect(portfolio1.getTotalValue({ NVDA: 250 })).toEqual({
+			ok: false,
+			error: "missing current price for MSFT",
 		}));
 });
 
 describe("getWeights tests", () => {
 	test("obtain weights of portfolio1", () => {
-		const result = getWeights(portfolio1, currentprices1);
+		const result = portfolio1.getWeights(currentprices1);
 		expect(result.ok).toBe(true);
 		if (result.ok) {
 			expect(result.value["NVDA"]).toBeCloseTo(2500 / 6500);
@@ -220,17 +212,17 @@ describe("getWeights tests", () => {
 		}
 	});
 	test("error occurs when portfolio is empty", () =>
-		expect(getWeights({ holdings: [] }, currentprices1)).toEqual({
+		expect(emptyportfolio.getWeights(currentprices1)).toEqual({
 			ok: false,
 			error: "portfolio holdings cannot be empty",
 		}));
 	test("error occurs when stock symbol in our portfolio is missing in prices", () =>
-		expect(getWeights(portfolio1, { NVDA: 250 })).toEqual({ ok: false, error: "missing current price for MSFT" }));
+		expect(portfolio1.getWeights({ NVDA: 250 })).toEqual({ ok: false, error: "missing current price for MSFT" }));
 });
 
 describe("getPortfolioReturns tests", () => {
 	test("successfully obtain porfolio returns from portfolio1", () => {
-		const result = getPortfolioReturns(portfolio1, currentprices1);
+		const result = portfolio1.getPortfolioReturns(currentprices1);
 		expect(result.ok).toBe(true);
 		if (result.ok) {
 			expect(result.value["dollarReturn"]).toBeCloseTo(6500 - 5000);
@@ -238,12 +230,12 @@ describe("getPortfolioReturns tests", () => {
 		}
 	});
 	test("error occurs when portfolio is empty", () =>
-		expect(getPortfolioReturns({ holdings: [] }, currentprices1)).toEqual({
+		expect(emptyportfolio.getPortfolioReturns(currentprices1)).toEqual({
 			ok: false,
 			error: "portfolio holdings cannot be empty",
 		}));
 	test("error occurs when stock symbol in our portfolio is missing in prices", () =>
-		expect(getPortfolioReturns(portfolio1, { NVDA: 250 })).toEqual({
+		expect(portfolio1.getPortfolioReturns({ NVDA: 250 })).toEqual({
 			ok: false,
 			error: "missing current price for MSFT",
 		}));
