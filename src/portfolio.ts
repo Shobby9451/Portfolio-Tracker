@@ -50,6 +50,37 @@ export function makeHolding(symbol: string, shares: number, avgCostPerShare: num
 	}
 }
 
+export class HoldingClass {
+	private _symbol: string;
+	private _shares: number;
+	private _avgCostPerShare: number;
+
+	constructor(symbol: string, shares: number, avgCostPerShare: number) {
+		if (symbol === "") {
+			throw new Error("symbol cannot be empty");
+		}
+		if (shares <= 0) {
+			throw new Error("shares cannot be zero or negative");
+		}
+		if (avgCostPerShare <= 0) {
+			throw new Error("average cost per share cannot be zero or negative");
+		}
+		this._symbol = symbol;
+		this._shares = shares;
+		this._avgCostPerShare = avgCostPerShare;
+	}
+
+	get symbol(): string {
+		return this._symbol;
+	}
+	get shares(): number {
+		return this._shares;
+	}
+	get avgCostPerShare(): number {
+		return this._avgCostPerShare;
+	}
+}
+
 /**
  * a investors portfolio made up of different holdings
  *
@@ -92,7 +123,60 @@ export function makePortfolio(holdings: Holding[]): Result<Portfolio, string> {
 	return { ok: true, value: { holdings: holdings } };
 }
 
-// STORY 1 FUNCTIONS
+export class PortfolioClass {
+	private _holdings: HoldingClass[];
+
+	constructor(holdings: HoldingClass[]) {
+		for (let i = 0; i < holdings.length; i = i + 1) {
+			for (let j = i + 1; j < holdings.length; j = j + 1) {
+				if (holdings[i].symbol === holdings[j].symbol) {
+					throw new Error("portfolio cannot have duplicate securities");
+				}
+			}
+		}
+		this._holdings = [...holdings]; // prevents changing holdings directly
+	}
+
+	// getHoldings refactored
+	get holdings(): HoldingClass[] {
+		return [...this._holdings];
+	}
+
+	// findHolding refactored
+	// undefined means the symbol was not found
+	findHolding(symbol: string): Result<HoldingClass, string> {
+		const found = this._holdings.find((h) => h.symbol === symbol);
+		if (found === undefined) {
+			return { ok: false, error: "stock does not exist in current portfolio" };
+		}
+		return { ok: true, value: found };
+		}
+	
+
+	// buyShares refactored
+	buyShares(symbol: string, shares: number, price: number): Result<PortfolioClass, string> {
+		if (symbol === "") {
+			return { ok: false, error: "symbol cannot be empty" };
+		} else if (shares <= 0) {
+			return { ok: false, error: "number of shares cannot be zero or negative" };
+		} else if (price <= 0) {
+			return { ok: false, error: "price cannot be zero or negative" };
+		} else if (this.findHolding(symbol).ok === true) {
+			const updated = this.holdings.map((holding: HoldingClass) => {
+				if (holding.symbol !== symbol) return holding;
+				const newShares = holding.shares + shares;
+				const newAvg = (holding.shares * holding.avgCostPerShare + shares * price) / newShares;
+				return new HoldingClass(holding.symbol, newShares, newAvg);
+			});
+			return { ok: true, value: new PortfolioClass(updated) };
+		} else {
+			return { ok: true, value: new PortfolioClass([...this._holdings, new HoldingClass(symbol, shares, price)]) };
+		}
+	}
+}
+
+// STORY 1 FUNCTION
+// S
 
 /**
  * Returns a fresh list of all porfolio holdings
