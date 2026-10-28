@@ -1,11 +1,17 @@
+import { Portfolio } from "../portfolio";
+
 /**
  * The state your handlers work on. Every handler receives this state.
  *
  * Currently, just a name. In Phase 2, you can make it contain any model
  * elements you need to share across your system.
+ * 
+ * We want the appservice to contain the portfolios class and path 
+ * handlers will be working on portofolios
  */
 export type AppService = {
-	name: string;
+	portfolios: Portfolio[]
+	path: string
 };
 
 /**
@@ -15,7 +21,7 @@ export type AppService = {
  *
  * @returns the service handlers will be given
  */
-export async function startService(): Promise<AppService> {
-	await Promise.resolve(); // in Phase 2, load saved state here
-	return { name: "210-project" };
+export async function startService(path: string): Promise<AppService> {
+	const service: AppService = { portfolios: [], path }
+	return service
 }
