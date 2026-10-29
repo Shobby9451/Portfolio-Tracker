@@ -16,7 +16,6 @@ export const routes: Route<AppService>[] = [
 	{ method: "GET", pattern: "/returns", handler: getPortfolioReturns },
 ];
 
-
 /**
  * Creates a portfolio (for implementation purposes, only one portfolio can be created for now)
  * Later iterations may allow for multi-portfolio functionality
@@ -93,8 +92,8 @@ export async function buyShares(request: HttpRequest, service: AppService): Prom
  *
  * @param request http request
  * @param service the service that contains the portfolios
- * @returns 404 if cannot find portfolio, 400 if malformed data in request body, 
- * 500 for a save error, or 200 with update holdings 
+ * @returns 404 if cannot find portfolio, 400 if malformed data in request body,
+ * 500 for a save error, or 200 with update holdings
  */
 export async function sellShares(request: HttpRequest, service: AppService): Promise<HttpResponse> {
 	const portfolio = service.portfolios[0];
@@ -135,10 +134,20 @@ export async function sellShares(request: HttpRequest, service: AppService): Pro
  * @param service the service that contains the portfolios
  * @returns 404 if cannot find portfolio or 200 with holdings that are currently in portfolio
  */
-export function getHoldings(_request: HttpRequest, service: AppService): HttpResponse {
+export function getHoldings(request: HttpRequest, service: AppService): HttpResponse {
 	const portfolio = service.portfolios[0];
 	if (portfolio === undefined) {
 		return fail(404, "no portfolio");
+	}
+	const symbol = request.query.symbol; // symbol such as "TSLA"
+	if (symbol !== undefined) {
+		// found it!
+		const result = portfolio.findHolding(symbol);
+		if (result.ok === false) {
+			return fail(404, symbol + " does not exist in your portfolio");
+		}
+		const h = result.value;
+		return respond(200, { symbol: h.symbol, shares: h.shares, avgCostPerShare: h.avgCostPerShare });
 	}
 	return respond(200, {
 		holdings: portfolio.holdings.map((h) => ({

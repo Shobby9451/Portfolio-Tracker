@@ -76,7 +76,9 @@ export async function startService(path: string): Promise<AppService> {
  */
 export async function saveService(service: AppService): Promise<Result<void, string>> {
 	const data = service.portfolios.map((portfolio) => ({
+		// each portfolio gets holdings field reconstructed
 		holdings: portfolio.holdings.map((holding) => ({
+			// reconstruct each holding with its fields
 			symbol: holding.symbol,
 			shares: holding.shares,
 			avgCostPerShare: holding.avgCostPerShare,

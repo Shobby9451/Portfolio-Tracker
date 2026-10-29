@@ -1,15 +1,14 @@
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test, describe } from "vitest";
+import { describe, expect, test } from "vitest";
 import { dispatch } from "../src/server/framework/router";
 import { routes } from "../src/server/routes";
-import { startService, type AppService,} from "../src/server/service";
-
+import { type AppService, startService } from "../src/server/service";
 
 /**
  * Helper function to create a fresh service with empty portfolio
- * 
+ *
  */
 async function serviceWithPortfolio(): Promise<{ service: AppService; path: string }> {
 	const dir = await mkdtemp(join(tmpdir(), "portfolios-"));
@@ -31,10 +30,9 @@ async function bareService(): Promise<{ service: AppService; path: string }> {
 	return { service, path };
 }
 
-
 describe("Story 1: Viewing the holdings in my portfolio", () => {
 	test("shows holdings with correct symbol, shares, and average price", async () => {
-		const { service }  = await serviceWithPortfolio(); // pull service from result of serviceWithPortfolio
+		const { service } = await serviceWithPortfolio(); // pull service from result of serviceWithPortfolio
 		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
 		await dispatch(routes, service, "POST", "/buy", { symbol: "MSFT", shares: 5, price: 300 });
 		const res = await dispatch(routes, service, "GET", "/holdings", undefined);
@@ -91,7 +89,7 @@ describe("Story 2: Buying shares", () => {
 		expect(res.body).toEqual({ error: "number of shares cannot be zero or negative" });
 		const after = await dispatch(routes, service, "GET", "/holdings", undefined);
 		expect(after.body).toEqual({
-			holdings: [{ symbol: "NVDA", shares: 10, avgCostPerShare: 200 }],
+			holdings: [{ symbol: "NVDA", shares: 10, avgCostPerShare: 200 }], // after rejecting, holdings is still the same as first buy
 		});
 	});
 

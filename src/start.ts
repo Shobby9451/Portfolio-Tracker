@@ -65,7 +65,7 @@ async function bundleFrontend(): Promise<boolean> {
 async function main(): Promise<void> {
 	try {
 		const port = Number(process.env.PORT ?? 3000);
-		const service = await startService();
+		const service = await startService("data/portfolios.json");
 		const bundling = await bundleFrontend();
 		startServer(routes, service, port, { staticDir: "public" });
 		process.stdout.write("Server: http://localhost:" + port + "/  (try /health)\n");
