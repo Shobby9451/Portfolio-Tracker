@@ -32,7 +32,7 @@ My friend was largely unaware of what investing really is and how to get started
 
 #### Success Criteria 
 
-- Given a portfolio with a 10 shares of NVDA with an average cost of $200 dollars and 5 shares of MSFT with an average cost of $300 dollars, when I view my holdings, I see both holdings with the correct symbol, share count, and average price.
+- Given a portfolio with 10 shares of NVDA with an average cost of $200 dollars and 5 shares of MSFT with an average cost of $300 dollars, when I view my holdings, I see both holdings with the correct symbol, share count, and average price.
 
 - Given a empty portfolio, when I view my holdings, I see an empty list.
 
@@ -129,6 +129,38 @@ My friend was largely unaware of what investing really is and how to get started
 - If the save file is unreadable, the server reports an error and does not start up with partial or corrupt the data.
 
 - If the save file we are reading in holds data that would break portfolio or holding invariants, the file is refused with an error and will not be loaded in.
+
+### Story 7: Viewing Per-Holding Returns
+
+#### Statement: 
+
+> As an investor, I also want to be able to see my per-holding return so I know which individual holding is doing better or worse.
+
+#### Success Criteria 
+
+- Given a portfolio with 10 shares of NVDA at average cost $200 and 10 shares of MSFT at average cost $300; with current prices NVDA $250 and MSFT $360, viewing per-holding returns shows NVDA with dollar return $500 and percent return 0.25, and MSFT with dollar return $600 and percent return 0.2.
+
+- Given a portfolio with 10 shares of NVDA at average cost of $200; with current price being $150, viewing per-holding return shows NVDA with dollar return -$500 and percent return -0.25. 
+
+#### Error Criteria 
+
+- Given a portfolio with NVDA and MSFT shares, supplying a current price for only NVDA returns an error naming MSFT as the missing symbol.
+
+### Story 8: Viewing Transaction History
+
+#### Statement: 
+
+> As an investor, I also want to be able to see my past buying and selling activity so I know which holdings I have bought and sold before.
+
+#### Success Criteria 
+
+- Given an empty portfolio, after buying 10 shares of NVDA and selling 4 shares of NVDA, I can view my transaction history with the entries in the order they occurred.
+
+- Given an empty portfolio with no transactions, viewing its transaction history returns an empty list.
+
+#### Error Criteria 
+
+- If I try to purchase -5 shares, the purchase is rejected and no entry appears in the transaction history. Only valid transactions are recorded.
  
 ### Project Specification
 
