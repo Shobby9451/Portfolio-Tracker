@@ -1,0 +1,246 @@
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, test, describe } from "vitest";
+import { dispatch } from "../src/server/framework/router";
+import { routes } from "../src/server/routes";
+import { startService, type AppService,} from "../src/server/service";
+
+
+/**
+ * Helper function to create a fresh service with empty portfolio
+ * 
+ */
+async function serviceWithPortfolio(): Promise<{ service: AppService; path: string }> {
+	const dir = await mkdtemp(join(tmpdir(), "portfolios-"));
+	const path = join(dir, "portfolios.json");
+	const service = await startService(path);
+	await dispatch(routes, service, "POST", "/portfolios", undefined);
+	return { service, path };
+}
+
+/**
+ * Helper function to create service with no portfolio
+ * REMEMBER: This is part of the functionality, users must first create an empty
+ * portfolio using "POST/portfolios" or it will result in 404, "no portfolio"
+ */
+async function bareService(): Promise<{ service: AppService; path: string }> {
+	const dir = await mkdtemp(join(tmpdir(), "portfolios-"));
+	const path = join(dir, "portfolios.json");
+	const service = await startService(path); // absence of dispatch means no empty Portfolio in portfolios:
+	return { service, path };
+}
+
+
+describe("Story 1: Viewing the holdings in my portfolio", () => {
+	test("shows holdings with correct symbol, shares, and average price", async () => {
+		const { service }  = await serviceWithPortfolio(); // pull service from result of serviceWithPortfolio
+		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
+		await dispatch(routes, service, "POST", "/buy", { symbol: "MSFT", shares: 5, price: 300 });
+		const res = await dispatch(routes, service, "GET", "/holdings", undefined);
+		expect(res.status).toBe(200);
+		expect(res.body).toEqual({
+			holdings: [
+				{ symbol: "NVDA", shares: 10, avgCostPerShare: 200 },
+				{ symbol: "MSFT", shares: 5, avgCostPerShare: 300 },
+			],
+		});
+	});
+
+	test("empty portfolio shows an empty list", async () => {
+		const { service } = await serviceWithPortfolio();
+		const res = await dispatch(routes, service, "GET", "/holdings", undefined);
+		expect(res.status).toBe(200);
+		expect(res.body).toEqual({ holdings: [] });
+	});
+
+	test("unknown symbol returns 404 with an error body", async () => {
+		const { service } = await serviceWithPortfolio();
+		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
+		const res = await dispatch(routes, service, "GET", "/holdings?symbol=TSLA", undefined);
+		expect(res.status).toBe(404);
+		expect(res.body).toEqual({ error: "TSLA does not exist in your portfolio" });
+	});
+});
+
+describe("Story 2: Buying shares", () => {
+	test("buying more of a held security updates the weighted average", async () => {
+		const { service } = await serviceWithPortfolio();
+		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
+		const res = await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 300 }); // we buy 10 more shares in our portfolio
+		expect(res.status).toBe(200);
+		expect(res.body).toEqual({
+			holdings: [{ symbol: "NVDA", shares: 20, avgCostPerShare: 250 }], // updates to 250 per share cost
+		});
+	});
+
+	test("buying a new security adds a holding", async () => {
+		const { service } = await serviceWithPortfolio();
+		const res = await dispatch(routes, service, "POST", "/buy", { symbol: "MSFT", shares: 5, price: 400 });
+		expect(res.status).toBe(200);
+		expect(res.body).toEqual({
+			holdings: [{ symbol: "MSFT", shares: 5, avgCostPerShare: 400 }],
+		});
+	});
+
+	test("zero shares is rejected and the portfolio is unchanged", async () => {
+		const { service } = await serviceWithPortfolio();
+		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
+		const res = await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 0, price: 200 });
+		expect(res.status).toBe(400);
+		expect(res.body).toEqual({ error: "number of shares cannot be zero or negative" });
+		const after = await dispatch(routes, service, "GET", "/holdings", undefined);
+		expect(after.body).toEqual({
+			holdings: [{ symbol: "NVDA", shares: 10, avgCostPerShare: 200 }],
+		});
+	});
+
+	test("negative price is rejected", async () => {
+		const { service } = await serviceWithPortfolio();
+		const res = await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: -50 });
+		expect(res.status).toBe(400);
+		expect(res.body).toEqual({ error: "price cannot be zero or negative" });
+	});
+
+	test("buy with no portfolio returns 404", async () => {
+		const { service } = await bareService();
+		const res = await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
+		expect(res.status).toBe(404);
+		expect(res.body).toEqual({ error: "no portfolio" });
+	});
+});
+
+describe("Story 3: Selling shares", () => {
+	test("partial sell reduces shares and leaves average cost unchanged", async () => {
+		const { service } = await serviceWithPortfolio();
+		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
+		const res = await dispatch(routes, service, "POST", "/sell", { symbol: "NVDA", shares: 4 });
+		expect(res.status).toBe(200);
+		expect(res.body).toEqual({
+			holdings: [{ symbol: "NVDA", shares: 6, avgCostPerShare: 200 }],
+		});
+	});
+
+	test("selling all shares removes the holding", async () => {
+		const { service } = await serviceWithPortfolio();
+		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
+		const res = await dispatch(routes, service, "POST", "/sell", { symbol: "NVDA", shares: 10 });
+		expect(res.status).toBe(200);
+		expect(res.body).toEqual({ holdings: [] });
+	});
+
+	test("oversell is rejected and the holding is unchanged", async () => {
+		const { service } = await serviceWithPortfolio();
+		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
+		const res = await dispatch(routes, service, "POST", "/sell", { symbol: "NVDA", shares: 15 });
+		expect(res.status).toBe(400);
+		expect(res.body).toEqual({ error: "cannot sell more shares than you own" });
+		const after = await dispatch(routes, service, "GET", "/holdings", undefined);
+		expect(after.body).toEqual({
+			holdings: [{ symbol: "NVDA", shares: 10, avgCostPerShare: 200 }],
+		});
+	});
+
+	test("selling an unheld symbol is rejected", async () => {
+		const { service } = await serviceWithPortfolio();
+		const res = await dispatch(routes, service, "POST", "/sell", { symbol: "TSLA", shares: 5 });
+		expect(res.status).toBe(400);
+		expect(res.body).toEqual({ error: "cannot sell shares from a security you do not own" });
+	});
+});
+
+describe("Story 4: Viewing weights and returns", () => {
+	async function serviceWithStory4Portfolio(): Promise<AppService> {
+		const { service } = await serviceWithPortfolio();
+		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
+		await dispatch(routes, service, "POST", "/buy", { symbol: "MSFT", shares: 10, price: 300 });
+		return service;
+	}
+
+	test("total value is the sum of shares times price", async () => {
+		const service = await serviceWithStory4Portfolio();
+		const res = await dispatch(routes, service, "GET", "/value?NVDA=250&MSFT=400", undefined);
+		expect(res.status).toBe(200);
+		expect(res.body).toEqual({ totalValue: 6500 });
+	});
+
+	test("weights are proportional to value and sum to 1", async () => {
+		const service = await serviceWithStory4Portfolio();
+		const res = await dispatch(routes, service, "GET", "/weights?NVDA=250&MSFT=400", undefined);
+		expect(res.status).toBe(200);
+		const body = res.body as { weights: Record<string, number> };
+		expect(body.weights.NVDA).toBeCloseTo(2500 / 6500);
+		expect(body.weights.MSFT).toBeCloseTo(4000 / 6500);
+		expect(body.weights.NVDA + body.weights.MSFT).toBeCloseTo(1);
+	});
+
+	test("returns are dollar and percent gain over cost", async () => {
+		const service = await serviceWithStory4Portfolio();
+		const res = await dispatch(routes, service, "GET", "/returns?NVDA=250&MSFT=400", undefined);
+		expect(res.status).toBe(200);
+		expect(res.body).toEqual({ dollarReturn: 1500, percentReturn: 0.3 });
+	});
+
+	test("missing price is rejected instead of treated as zero", async () => {
+		const service = await serviceWithStory4Portfolio();
+		const res = await dispatch(routes, service, "GET", "/value?NVDA=250", undefined);
+		expect(res.status).toBe(400);
+		expect(res.body).toEqual({ error: "missing current price for MSFT" });
+	});
+});
+
+describe("Creating a portfolio", () => {
+	test("creates an empty portfolio with 201", async () => {
+		const { service } = await bareService();
+		const res = await dispatch(routes, service, "POST", "/portfolios", undefined);
+		expect(res.status).toBe(201);
+		expect(res.body).toEqual({ holdings: [] });
+	});
+
+	test("second create returns 409", async () => {
+		const { service } = await serviceWithPortfolio();
+		const res = await dispatch(routes, service, "POST", "/portfolios", undefined);
+		expect(res.status).toBe(409);
+		expect(res.body).toEqual({ error: "portfolio already exists" });
+	});
+});
+
+describe("Stories 5/6: Saving and loading", () => {
+	test("change via dispatch survives a fresh service", async () => {
+		const { service, path } = await serviceWithPortfolio();
+		const bought = await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
+		expect(bought.status).toBe(200);
+		const fresh = await startService(path);
+		const back = await dispatch(routes, fresh, "GET", "/holdings", undefined);
+		expect(back.status).toBe(200);
+		expect(back.body).toEqual({
+			holdings: [{ symbol: "NVDA", shares: 10, avgCostPerShare: 200 }],
+		});
+	});
+
+	test("corrupt file is refused with an error", async () => {
+		const { path } = await bareService();
+		await writeFile(path, "this is not json");
+		await expect(startService(path)).rejects.toThrow("is not valid JSON");
+	});
+
+	test("no file starts empty instead of failing", async () => {
+		const { service } = await bareService();
+		expect(service.portfolios).toEqual([]);
+	});
+
+	test("invariant-breaking file is refused", async () => {
+		const { path } = await bareService();
+		await writeFile(path, JSON.stringify([{ holdings: [{ symbol: "NVDA", shares: -5, avgCostPerShare: 200 }] }]));
+		await expect(startService(path)).rejects.toThrow("shares cannot be zero or negative");
+	});
+});
+
+describe("Routing", () => {
+	test("unknown route returns 404", async () => {
+		const { service } = await serviceWithPortfolio();
+		const res = await dispatch(routes, service, "GET", "/nope", undefined);
+		expect(res.status).toBe(404);
+		expect(res.body).toEqual({ error: "no route matches GET /nope" });
+	});
+});
