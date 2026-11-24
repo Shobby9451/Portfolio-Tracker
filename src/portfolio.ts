@@ -23,6 +23,8 @@ export function unwrap<T, E>(result: Result<T, E>): T {
 
 export type Prices = Record<string, number>;
 
+export type Transaction = { type: "buy" | "sell"; symbol: string; shares: number; price?: number };
+
 export class Holding {
 	private _symbol: string;
 	private _shares: number;
@@ -55,7 +57,8 @@ export class Holding {
 }
 
 /**
- * An investor's portfolio made up of different holdings
+ * An investor's portfolio made up of different holdings and a
+ * list of transactions that record the past transactions the investor made
  *
  * INVARIANTS:
  * - Holdings satisfy Holding invariants
@@ -63,8 +66,9 @@ export class Holding {
  */
 export class Portfolio {
 	private _holdings: Holding[];
+	private _transactions: Transaction[];
 
-	constructor(holdings: Holding[]) {
+	constructor(holdings: Holding[], transactions: Transaction[] = []) {
 		for (let i = 0; i < holdings.length; i = i + 1) {
 			for (let j = i + 1; j < holdings.length; j = j + 1) {
 				if (holdings[i].symbol === holdings[j].symbol) {
@@ -73,6 +77,7 @@ export class Portfolio {
 			}
 		}
 		this._holdings = [...holdings]; // prevents changing holdings directly
+		this._transactions = [...transactions];
 	}
 
 	/**
@@ -89,6 +94,22 @@ export class Portfolio {
 	 */
 	get holdings(): Holding[] {
 		return [...this._holdings];
+	}
+
+	/**
+	 * Returns a fresh list of all transactions
+	 *
+	 *
+	 * Preconditions:
+	 * - Portfolio satisfies all Portfolio invariants
+	 *
+	 * Postconditions:
+	 * - returns a list of valid transactions
+	 *
+	 * @returns the a list of all transactions in portfolio, or an empty list currently no transactions
+	 */
+	get transactions(): Transaction[] {
+		return [...this._transactions];
 	}
 
 	/**
@@ -137,9 +158,20 @@ export class Portfolio {
 				const newAvg = (holding.shares * holding.avgCostPerShare + shares * price) / newShares;
 				return new Holding(holding.symbol, newShares, newAvg);
 			});
-			return { ok: true, value: new Portfolio(updated) };
+			const newTransactions: Transaction[] = [
+				...this._transactions,
+				{ type: "buy", symbol: symbol, shares: shares, price: price },
+			];
+			return { ok: true, value: new Portfolio(updated, newTransactions) }; // create new portfolio with new transaction added to transactions field
 		} else {
-			return { ok: true, value: new Portfolio([...this._holdings, new Holding(symbol, shares, price)]) };
+			const newTransactions: Transaction[] = [
+				...this._transactions,
+				{ type: "buy", symbol: symbol, shares: shares, price: price },
+			];
+			return {
+				ok: true,
+				value: new Portfolio([...this._holdings, new Holding(symbol, shares, price)], newTransactions),
+			};
 		}
 	}
 	/**
@@ -163,16 +195,18 @@ export class Portfolio {
 		} else if (found.value.shares < shares) {
 			return { ok: false, error: "cannot sell more shares than you own" };
 		} else if (found.value.shares === shares) {
+			const newTransactions: Transaction[] = [... this._transactions, { type: "sell", symbol: symbol, shares: shares} ]
 			return {
 				ok: true,
-				value: new Portfolio(this._holdings.filter((holding: Holding) => holding.symbol !== symbol)),
+				value: new Portfolio(this._holdings.filter((holding: Holding) => holding.symbol !== symbol), newTransactions),
 			};
 		} else {
 			const updated = this._holdings.map((holding: Holding) => {
 				if (holding.symbol !== symbol) return holding;
 				return new Holding(holding.symbol, holding.shares - shares, holding.avgCostPerShare);
 			});
-			return { ok: true, value: new Portfolio(updated) };
+			const newTransactions: Transaction[] = [... this._transactions, { type: "sell", symbol: symbol, shares: shares} ]
+			return { ok: true, value: new Portfolio(updated, newTransactions) };
 		}
 	}
 
@@ -258,5 +292,38 @@ export class Portfolio {
 				value: { dollarReturn: total.value - totalcost, percentReturn: (total.value - totalcost) / totalcost },
 			};
 		}
+	}
+
+	/**
+	 * Calculating the return of each individual holding
+	 *
+	 *
+	 *  Preconditions:
+	 * - Portfolio satisfies all Portfolio invariants
+	 *
+	 *
+	 *
+	 * @param prices the current prices of our respective holdings
+	 * @returns a record that shows the stock holding symbol with its respective dollar and percentage return, or an error message
+	 */
+	getPerHoldingReturns(
+		prices: Prices,
+	): Result<Record<string, { dollarReturn: number; percentReturn: number }>, string> {
+		if (this._holdings.length === 0) {
+			return { ok: false, error: "portfolio holdings cannot be empty" };
+		}
+		const returns: Record<string, { dollarReturn: number; percentReturn: number }> = {};
+		for (const holding of this._holdings) {
+			const price = prices[holding.symbol]; // accessing the price for each holding in our prices record
+			if (price === undefined) {
+				return { ok: false, error: `Missing price for holding ${holding.symbol}` };
+			}
+			const costbasis = holding.shares * holding.avgCostPerShare;
+			const holdingvalue = holding.shares * price; // current value using price record
+			const dollarreturn = holdingvalue - costbasis;
+			const percentreturn = dollarreturn / costbasis;
+			returns[holding.symbol] = { dollarReturn: dollarreturn, percentReturn: percentreturn };
+		}
+		return { ok: true, value: returns };
 	}
 }
