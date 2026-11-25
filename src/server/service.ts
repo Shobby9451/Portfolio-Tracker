@@ -1,4 +1,4 @@
-import { Holding, Portfolio } from "../portfolio";
+import { Holding, Portfolio, type Transaction } from "../portfolio";
 import { err, ok, type Result } from "../result";
 import { readJsonFile, writeJsonFile } from "./persistence";
 
@@ -55,6 +55,22 @@ export async function startService(path: string): Promise<AppService> {
 				throw new Error("saved holding has invalid field types");
 			}
 		}
+		// checking transactions for proper shape and fields
+		if (portfolio.transactions !== undefined && !Array.isArray(portfolio.transactions)) {
+			throw new Error("saved portfolio transactions must be a list");
+		}
+		for (const transaction of portfolio.transactions ?? []) {
+			if (
+				typeof transaction !== "object" ||
+				transaction === null ||
+				(transaction.type !== "buy" && transaction.type !== "sell") ||
+				typeof transaction.symbol !== "string" ||
+				typeof transaction.shares !== "number" ||
+				(transaction.price !== undefined && typeof transaction.price !== "number")
+			) {
+				throw new Error("saved transaction has invalid field types");
+			}
+		}
 	}
 	// rebuild data into Holding and Portfolio objects
 	for (const portfolio of loaded.value) {
@@ -63,7 +79,18 @@ export async function startService(path: string): Promise<AppService> {
 			// recreate list of holdings for each portfolio
 			holdings.push(new Holding(holding.symbol, holding.shares, holding.avgCostPerShare));
 		}
-		service.portfolios.push(new Portfolio(holdings));
+		// rebuilding the transaction list objects
+		const transactions: Transaction[] = [];
+		for (const transaction of portfolio.transactions ?? []) {
+			// if portfolio.transactions is undefined, treat as empty array
+			transactions.push({
+				type: transaction.type,
+				symbol: transaction.symbol,
+				shares: transaction.shares,
+				price: transaction.price,
+			});
+		}
+		service.portfolios.push(new Portfolio(holdings, transactions));
 	}
 	return service;
 }
@@ -82,6 +109,13 @@ export async function saveService(service: AppService): Promise<Result<void, str
 			symbol: holding.symbol,
 			shares: holding.shares,
 			avgCostPerShare: holding.avgCostPerShare,
+		})),
+		// as well as their transactions array reconstructed
+		transactions: portfolio.transactions.map((transaction) => ({
+			type: transaction.type,
+			symbol: transaction.symbol,
+			shares: transaction.shares,
+			price: transaction.price,
 		})),
 	}));
 	return writeJsonFile(service.path, data);

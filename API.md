@@ -98,6 +98,27 @@ Returns the dollar and percentage return of the portfolio versus its total cost.
     * `400` `{ error: "missing current price for <symbol>" }` when a held symbol has no price query parameter.
     * `400` `{ error: "portfolio holdings cannot be empty" }` when the portfolio has no holdings.
 
+### GET /returns/per-holding
+
+Returns the dollar and percentage return of each holding versus its own cost.
+
+* Parameters: one query parameter per held symbol, named by the symbol, whose value is its current price, e.g. `GET /returns/per-holding?NVDA=250&MSFT=360`.
+* Success: `200` with `Record<string, { dollarReturn: number, percentReturn: number }>`, keyed by symbol.
+* Errors:
+    * `404` `{ error: "no portfolio" }` when no portfolio exists yet.
+    * `400` `{ error: "price for <symbol> must be a number" }` when a price query value is not numeric.
+    * `400` `{ error: "Missing price for holding <symbol>" }` when a held symbol has no price query parameter.
+    * `400` `{ error: "portfolio holdings cannot be empty" }` when the portfolio has no holdings.
+
+### GET /transactions
+
+Returns the history of buys and sells in the order they occurred. Only valid transactions are recorded.
+
+* Parameters: none.
+* Success: `200` with `{ type: "buy" | "sell", symbol: string, shares: number, price?: number }[]`. Buys carry their price; sells carry no price field. An empty portfolio returns `[]`.
+* Errors:
+    * `404` `{ error: "no portfolio" }` when no portfolio exists yet.
+
 ### Unknown routes
 
 A method and path combination with no matching route returns `404` with

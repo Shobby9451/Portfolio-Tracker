@@ -14,6 +14,8 @@ export const routes: Route<AppService>[] = [
 	{ method: "GET", pattern: "/value", handler: getTotalValue },
 	{ method: "GET", pattern: "/weights", handler: getWeights },
 	{ method: "GET", pattern: "/returns", handler: getPortfolioReturns },
+	{ method: "GET", pattern: "/returns/per-holding", handler: getPerHoldingReturns },
+	{ method: "GET", pattern: "/transactions", handler: getTransactions }
 ];
 
 /**
@@ -252,4 +254,50 @@ export function getPortfolioReturns(request: HttpRequest, service: AppService): 
 		return fail(400, result.error);
 	}
 	return respond(200, result.value);
+}
+
+/**
+ * Get the returns for each individual holding
+ *
+ * @param request http request
+ * @param service the service that contains the portfolios
+ * @returns 404 if cannot find portfolio or 400 with malformed Price data, or
+ * 200 with a record of the symbol and dollar/percentage returns of each holding
+ */
+export function getPerHoldingReturns(request: HttpRequest, service: AppService): HttpResponse {
+	const portfolio = service.portfolios[0];
+	if (portfolio === undefined) {
+		return fail(404, "no portfolio");
+	}
+	const prices: Prices = {};
+	for (const [symbol, value] of Object.entries(request.query)) {
+		if (value === undefined) {
+			continue;
+		}
+		const price = Number(value);
+		if (Number.isNaN(price)) {
+			return fail(400, "price for " + symbol + " must be a number");
+		}
+		prices[symbol] = price;
+	}
+	const result = portfolio.getPerHoldingReturns(prices);
+	if (result.ok === false) {
+		return fail(400, result.error);
+	}
+	return respond(200, result.value);
+}
+
+/**
+ * Get the transaction history of the portofolio
+ * @param request http request
+ * @param service the service that contains the portfolios
+ * @returns 404 if cannot find portfolio or
+ * 200 with a list of transactions in the order they occurred
+ */
+export function getTransactions(request: HttpRequest, service: AppService): HttpResponse {
+	const portfolio = service.portfolios[0];
+	if (portfolio === undefined) {
+		return fail(404, "no portfolio");
+	}
+	return respond(200, portfolio.transactions);
 }

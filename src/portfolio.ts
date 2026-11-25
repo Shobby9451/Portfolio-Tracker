@@ -195,17 +195,20 @@ export class Portfolio {
 		} else if (found.value.shares < shares) {
 			return { ok: false, error: "cannot sell more shares than you own" };
 		} else if (found.value.shares === shares) {
-			const newTransactions: Transaction[] = [... this._transactions, { type: "sell", symbol: symbol, shares: shares} ]
+			const newTransactions: Transaction[] = [...this._transactions, { type: "sell", symbol: symbol, shares: shares }];
 			return {
 				ok: true,
-				value: new Portfolio(this._holdings.filter((holding: Holding) => holding.symbol !== symbol), newTransactions),
+				value: new Portfolio(
+					this._holdings.filter((holding: Holding) => holding.symbol !== symbol),
+					newTransactions,
+				),
 			};
 		} else {
 			const updated = this._holdings.map((holding: Holding) => {
 				if (holding.symbol !== symbol) return holding;
 				return new Holding(holding.symbol, holding.shares - shares, holding.avgCostPerShare);
 			});
-			const newTransactions: Transaction[] = [... this._transactions, { type: "sell", symbol: symbol, shares: shares} ]
+			const newTransactions: Transaction[] = [...this._transactions, { type: "sell", symbol: symbol, shares: shares }];
 			return { ok: true, value: new Portfolio(updated, newTransactions) };
 		}
 	}
