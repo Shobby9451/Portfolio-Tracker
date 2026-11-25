@@ -1,34 +1,37 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<title>Portfolio</title>
-		<link rel="stylesheet" href="styles.css" />
-	</head>
-	<body>
-		<h1>Portfolio</h1>
-		<p role="status" id="message"></p>
+<head>
+	<meta charset="utf-8">
+	<title>Beginner Friendly Portfolio Tracker</title>
+	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+	<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+	<h1>Beginner Friendly Portfolio Tracker</h1>
+	<p class="subtitle">Buy, sell, and track your holdings in one place.</p>
+	<p role="status" id="message"></p>
 
-		<section>
-			<button id="create-portfolio" type="button">Create portfolio</button>
-		</section>
+	<section class="plain">
+		<button id="create-portfolio" type="button">Create portfolio</button>
+	</section>
 
-		<section>
-			<h2>Holdings</h2>
-			<ul id="holdings"></ul>
-			<div>
-				<label>Look up a holding: <input type="text" id="lookup-symbol"></label>
-				<button type="button" id="lookup-holding">Look up</button>
-				<p id="lookup-result"></p>
-			</div>
-		</section>
+	<section>
+		<h2>Holdings</h2>
+		<ul id="holdings"></ul>
+		<div class="lookup-row">
+			<label>Look up a holding: <input type="text" id="lookup-symbol"></label>
+			<button type="button" id="lookup-holding">Look up</button>
+			<p id="lookup-result"></p>
+		</div>
+	</section>
 
+	<div class="two-col">
 		<section>
 			<h2>Buy shares</h2>
 			<form id="buy-form">
-				<label>Symbol <input id="buy-symbol" type="text" /></label>
-				<label>Shares <input id="buy-shares" type="number" /></label>
-				<label>Price <input id="buy-price" type="number" /></label>
+				<label>Symbol <input type="text" id="buy-symbol"></label>
+				<label>Shares <input type="number" id="buy-shares"></label>
+				<label>Price <input type="number" id="buy-price"></label>
 				<button type="submit">Buy</button>
 			</form>
 		</section>
@@ -36,31 +39,32 @@
 		<section>
 			<h2>Sell shares</h2>
 			<form id="sell-form">
-				<label>Symbol <input id="sell-symbol" type="text" /></label>
-				<label>Shares <input id="sell-shares" type="number" /></label>
+				<label>Symbol <input type="text" id="sell-symbol"></label>
+				<label>Shares <input type="number" id="sell-shares"></label>
 				<button type="submit">Sell</button>
 			</form>
 		</section>
+	</div>
 
-		<section>
-			<h2>Current prices</h2>
-			<div id="prices"></div>
-			<button id="refresh-values" type="button">Refresh value and returns</button>
-		</section>
+	<section>
+		<h2>Current prices</h2>
+		<div id="prices"></div>
+		<button type="button" id="refresh-values">Refresh value and returns</button>
+	</section>
 
-		<section>
-			<h2>Value and returns</h2>
-			<p id="value"></p>
-			<p id="weights"></p>
-			<p id="returns"></p>
-			<ul id="per-holding-returns"></ul>
-		</section>
+	<section class="stats">
+		<h2>Value and returns</h2>
+		<p id="value">Enter prices above to see your total value.</p>
+		<p id="weights">Weights will appear here.</p>
+		<p id="returns">Return will appear here.</p>
+		<ul id="per-holding-returns"></ul>
+	</section>
 
-		<section>
-			<h2>Transactions</h2>
-			<ol id="transactions"></ol>
-		</section>
+	<section>
+		<h2>Transactions</h2>
+		<ol id="transactions"></ol>
+	</section>
 
-		<script src="app.js"></script>
-	</body>
+	<script src="app.js"></script>
+</body>
 </html>

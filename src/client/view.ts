@@ -12,11 +12,11 @@ function money(amount: number): string {
 }
 
 export function holdingsHtml(holdings: HoldingData[]): string {
-	if (holdings.length === 0) {
-		return "";
-	}
 	return holdings
-		.map((h) => `<li>${escapeHtml(h.symbol)}: ${h.shares} shares @ ${money(h.avgCostPerShare)}</li>`)
+		.map(
+			(holding) =>
+				`<li><span class="holding-symbol">${escapeHtml(holding.symbol)}</span><span>${holding.shares} shares @ ${money(holding.avgCostPerShare)}</span></li>`,
+		)
 		.join("");
 }
 
@@ -53,12 +53,11 @@ export function returnsHtml(returns: HoldingReturn): string {
 }
 
 export function perHoldingReturnsHtml(returns: Record<string, HoldingReturn>): string {
-	const entries = Object.entries(returns);
-	if (entries.length === 0) {
-		return "";
-	}
-	return entries
-		.map(([symbol, r]) => `<li>${escapeHtml(symbol)}: ${money(r.dollarReturn)} (${(r.percentReturn * 100).toFixed(1)}%)</li>`)
+	return Object.entries(returns)
+		.map(([symbol, ret]) => {
+			const cls = ret.dollarReturn >= 0 ? "gain" : "loss";
+			return `<li class="${cls}">${escapeHtml(symbol)}: ${money(ret.dollarReturn)} (${(ret.percentReturn * 100).toFixed(1)}%)</li>`;
+		})
 		.join("");
 }
 
