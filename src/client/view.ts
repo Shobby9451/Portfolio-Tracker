@@ -1,5 +1,7 @@
 import type { HoldingData, HoldingReturn, TransactionData } from "./api";
 
+// View functions takes HoldingData and formats them into HTML to be displayed on the webpage
+
 /** Escapes text for safe use inside HTML. */
 function escapeHtml(text: string): string {
 	return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
