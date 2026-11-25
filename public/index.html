@@ -2,11 +2,60 @@
 <html lang="en">
 	<head>
 		<meta charset="utf-8" />
-		<title>CPSC 210 Project</title>
+		<title>Portfolio</title>
+		<link rel="stylesheet" href="styles.css" />
 	</head>
 	<body>
-		<h1>CPSC 210 Project</h1>
-		<p>The server is running. Try <a href="health">/health</a>.</p>
-		<p>In Phase 3, replace this page with your own and add <code>src/browser.ts</code>. <code>pnpm start</code> bundles it into <code>app.js</code>.</p>
+		<h1>Portfolio</h1>
+		<p role="status" id="message"></p>
+
+		<section>
+			<button id="create-portfolio" type="button">Create portfolio</button>
+		</section>
+
+		<section>
+			<h2>Holdings</h2>
+			<ul id="holdings"></ul>
+		</section>
+
+		<section>
+			<h2>Buy shares</h2>
+			<form id="buy-form">
+				<label>Symbol <input id="buy-symbol" type="text" /></label>
+				<label>Shares <input id="buy-shares" type="number" /></label>
+				<label>Price <input id="buy-price" type="number" /></label>
+				<button type="submit">Buy</button>
+			</form>
+		</section>
+
+		<section>
+			<h2>Sell shares</h2>
+			<form id="sell-form">
+				<label>Symbol <input id="sell-symbol" type="text" /></label>
+				<label>Shares <input id="sell-shares" type="number" /></label>
+				<button type="submit">Sell</button>
+			</form>
+		</section>
+
+		<section>
+			<h2>Current prices</h2>
+			<div id="prices"></div>
+			<button id="refresh-values" type="button">Refresh value and returns</button>
+		</section>
+
+		<section>
+			<h2>Value and returns</h2>
+			<p id="value"></p>
+			<p id="weights"></p>
+			<p id="returns"></p>
+			<ul id="per-holding-returns"></ul>
+		</section>
+
+		<section>
+			<h2>Transactions</h2>
+			<ol id="transactions"></ol>
+		</section>
+
+		<script src="app.js"></script>
 	</body>
 </html>
