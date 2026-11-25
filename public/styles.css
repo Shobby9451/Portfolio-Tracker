@@ -197,3 +197,17 @@ button:hover {
 		grid-template-columns: 1fr;
 	}
 }
+
+#prices {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+
+#prices label {
+	flex: 1 1 160px;
+}
+
+#refresh-values {
+	margin-top: 12px;
+}
