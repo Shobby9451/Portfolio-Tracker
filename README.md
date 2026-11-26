@@ -161,6 +161,38 @@ My friend was largely unaware of what investing really is and how to get started
 #### Error Criteria 
 
 - If I try to purchase -5 shares, the purchase is rejected and no entry appears in the transaction history. Only valid transactions are recorded.
+
+## Final Design
+
+### Server Side
+
+An HTTP request arrives from the browser and `dispatch` matches each endpoint using the routing table in the `routes.ts` file. The handler functions get the portfolio object in memory created by `startService` on startup. The handler functions return 404 if there is no portfolio, otherwise, the functions parse and validate the request inputs (400 if invalid). The handler functions then call its respective model function from `portfolio.ts` and map the returned `Result` to a status code and JSON body.
+
+Invariants (rules that must always be true) live in the model (portfolio.ts). `Holding` validates its symbol, shares, and average cost invariants. `Portfolio` objects return a new immutable `Portfolio` when executing its `buyShares` and `sellShares` methods. The `getTotalValue`, `getWeights`, `getPortfolioReturns`, and `getPerHoldingReturns` rely on the `Portfolio` invariants when computing results from the holdings. The service loads and saves through `persistence.ts`. The `persistence.ts` file only reads and writes JSON and does not know anything about the model. The service maps each `Portfolio` object to plain holdings and transactions in JSON when saving and validates the saved JSON file and rebuilds the data into TypeScript objects when loading.
+
+### Browser Side
+
+On the browser side, `browser.ts` calls `wire(document, fetch)`, which creates a `PortfolioPage` and starts it. The `PortfolioPage` class contains the page's elements and wires the elements to two separate layers. The first layer is `src/client/api.ts` that contains the code that talks to the backend server. The file has one function per endpoint (`getHoldings`, `getHolding`, `getTransactions`, `getTotalValue`, `getWeights`, `getPortfolioReturns`, `getPerHoldingReturns`, `createPortfolio`, `buyShares`, `sellShares`). These endpoint functions rely on the `getJson` and `postJson` helpers, which send the request, handle failure, and parse the JSON from the response body on success.
+
+The second layer is `src/client/view.ts`. This layer contains functions that turn the checked data into HTML (`holdingsHtml`, `transactionsHtml`, `valueHtml`, `perHoldingReturnsHtml`, `pricesHtml`). The HTML string is then assigned to the `innerHTML` of the element held in the `PortfolioPage`'s field (for example `holdingsElement`). The view functions never touch the DOM and the `PortfolioPage` class never talks to the server directly. Instead, the `PortfolioPage` class calls a client function in `src/client/api.ts` and obtains a `Result`. The `Result`'s value is rendered through a view function, or, on error, the message goes to `#message`. `requireElement` in `src/dom.ts` finds each element by id or throws, so the constructor establishes that every needed element exists.
+
+The dependencies run one way. Routes depend on the service and model. The service depends on the model and persistence file. The page class depends on the client, the view file, and the DOM file. The view file depends only on the data types from the client. The client depends on `fetch` and `Result`. Nothing on the frontend imports anything from the backend model and nothing in the backend server knows about anything on the frontend page.
+
+### Strengths
+
+1. **Each layer can change on its own.** Because the frontend and backend meet only at the HTTP contract, the whole page can be restyled by changing `index.html`, `styles.css`, and the HTML shape returned by two view functions, without touching `api.ts`, `routes.ts`, or the model. The same boundary meant Stories 7 and 8 were added as one new model method, one new handler, and one new client function each, with no changes to existing endpoints.
+
+2. **Every boundary validates what crosses it, and failures are values, not crashes.** The service validates saved data before rebuilding it, handlers validate requests before calling the model, and the client shape-checks every response body before returning a typed value. A bad value anywhere becomes a `Result` error with a message, which the page shows in `#message` while the old display stays. This is why a missing price, a bad share count, or a corrupt save file all produce a readable message instead of a blank page.
+
+3. **The view layer is pure and therefore cheap to test and change.** View functions take checked data and return a string, so they can be tested with made-up data and no browser, no server, and no DOM. That ids also what made the styling work possible: changing how a holding looks meant changing `holdingsHtml` alone, and the page class, the client, and the server never noticed.
+
+### Weaknesses
+
+1. **There is only one portfolio, and it has no identity.** The service holds a single portfolio, routes carry no portfolio id, and every client function assumes the one portfolio. Adding a second portfolio, or one portfolio per user, would mean changes in four places: the service (an array or map keyed by id instead of one portfolio), the routes (an id in the URL), the persistence shape (a map instead of a list), and every client function plus the page class (which would have to hold the current id). Improvement: introduce a `PortfolioId` type, key the service by it, and put the id in the route paths (`/portfolios/:id/holdings`), so adding a portfolio means adding an entry, not editing every layer.
+
+2. **The client duplicates the API contract by hand.** Each of the ten endpoint functions hand-builds its URL and hand-checks its response shape, so adding an endpoint means writing a new function, a new checker, and new wiring, and if the server renames a field the client only fails at runtime when the shape check rejects the body. Improvement: describe the contract once in a shared schema (for example a Zod schema both sides import) and derive the client checks from it, so a server change that breaks the client is caught at build time instead of in the browser.
+
+
  
 ### Project Specification
 

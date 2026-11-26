@@ -38,6 +38,12 @@ section {
 	border-radius: 16px;
 	padding: 24px;
 	margin-bottom: 16px;
+	transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+section:not(.plain):hover {
+	transform: translateY(-2px);
+	box-shadow: 0 4px 12 px rgba(0, 0, 0, 0.08)
 }
 
 section.plain {
@@ -78,6 +84,7 @@ input {
 	border-radius: 10px;
 	background: #ffffff;
 	font-size: 14px;
+	transition: border-color 150ms ease;
 }
 
 input:focus {
@@ -94,6 +101,7 @@ button {
 	font-size: 14px;
 	font-weight: 600;
 	cursor: pointer;
+	transition: background 150ms ease;
 }
 
 button:hover {
