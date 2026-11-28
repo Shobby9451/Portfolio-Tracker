@@ -192,8 +192,11 @@ The dependencies run one way. Routes depend on the service and model. The servic
 
 2. **The client duplicates the API contract by hand.** Each of the ten endpoint functions hand-builds its URL and hand-checks its response shape, so adding an endpoint means writing a new function, a new checker, and new wiring, and if the server renames a field the client only fails at runtime when the shape check rejects the body. Improvement: describe the contract once in a shared schema (for example a Zod schema both sides import) and derive the client checks from it, so a server change that breaks the client is caught at build time instead of in the browser.
 
+## Demo Video
 
- 
+[Demo video](https://youtu.be/9CfcRXqhs1k)
+
+
 ### Project Specification
 
 The project specifications can be found in [ELMS](https://elms.ltic.ubc.ca/#/2026w1/cpsc-210/project).
