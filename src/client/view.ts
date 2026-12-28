@@ -1,39 +1,150 @@
 import type { HoldingData, HoldingReturn, TransactionData } from "./api";
 
-// View functions takes HoldingData and formats them into HTML to be displayed on the webpage
-
-/** Escapes text for safe use inside HTML. */
-function escapeHtml(text: string): string {
-	return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+/** Escapes text for safe use inside HTML and double-quoted attributes. */
+export function escapeHtml(text: string): string {
+	return text
+		.replaceAll("&", "&amp;")
+		.replaceAll("<", "&lt;")
+		.replaceAll(">", "&gt;")
+		.replaceAll('"', "&quot;")
+		.replaceAll("'", "&#39;");
 }
 
-function money(amount: number): string {
-	return "$" + amount.toFixed(2);
+export function money(amount: number): string {
+	return "$" + amount.toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-export function holdingsHtml(holdings: HoldingData[]): string {
-	return holdings
-		.map(
-			(holding) =>
-				`<li><span class="holding-symbol">${escapeHtml(holding.symbol)}</span><span>${holding.shares} shares @ ${money(holding.avgCostPerShare)}</span></li>`,
-		)
-		.join("");
+function percent(fraction: number): string {
+	const sign = fraction > 0 ? "+" : "";
+	return sign + (fraction * 100).toFixed(1) + "%";
+}
+
+function returnClass(dollarReturn: number): string {
+	if (dollarReturn > 0) {
+		return "positive";
+	}
+	if (dollarReturn < 0) {
+		return "negative";
+	}
+	return "neutral";
+}
+
+const ALLOCATION_COLORS = ["#1f6f5c", "#2a9d8f", "#52b788", "#7bc6a4", "#95d5b2", "#40916c", "#081c15"];
+
+export type HoldingMetrics = {
+	price?: number;
+	marketValue?: number;
+	weight?: number;
+	returnData?: HoldingReturn;
+};
+
+export function buildHoldingMetricsMap(
+	holdings: HoldingData[],
+	metrics: {
+		prices?: Record<string, number>;
+		weights?: Record<string, number>;
+		perHolding?: Record<string, HoldingReturn>;
+	},
+): Record<string, HoldingMetrics> {
+	const map: Record<string, HoldingMetrics> = {};
+	for (const holding of holdings) {
+		const symbol = holding.symbol;
+		const price = metrics.prices?.[symbol];
+		const weight = metrics.weights?.[symbol];
+		const returnData = metrics.perHolding?.[symbol];
+		const entry: HoldingMetrics = {};
+		if (price !== undefined) {
+			entry.price = price;
+			entry.marketValue = holding.shares * price;
+		}
+		if (weight !== undefined) {
+			entry.weight = weight;
+		}
+		if (returnData !== undefined) {
+			entry.returnData = returnData;
+		}
+		map[symbol] = entry;
+	}
+	return map;
+}
+
+export function returnTone(dollarReturn: number): string {
+	if (dollarReturn > 0) {
+		return "positive";
+	}
+	if (dollarReturn < 0) {
+		return "negative";
+	}
+	return "neutral";
 }
 
 export function holdingHtml(holding: HoldingData): string {
-	return `${escapeHtml(holding.symbol)}: ${holding.shares} shares @ ${money(holding.avgCostPerShare)}`;
+	return `${escapeHtml(holding.symbol)}: ${holding.shares} shares @ ${money(holding.avgCostPerShare)} avg cost`;
+}
+
+export function holdingsHtml(holdings: HoldingData[]): string {
+	return holdingsListHtml(holdings);
+}
+
+export function holdingsListHtml(holdings: HoldingData[], metrics: Record<string, HoldingMetrics> = {}): string {
+	if (holdings.length === 0) {
+		return "";
+	}
+	return holdings
+		.map((holding) => {
+			const symbol = holding.symbol;
+			const data = metrics[symbol] ?? metrics[symbol.toUpperCase()] ?? metrics[symbol.toLowerCase()];
+			const priceText = data?.price === undefined ? "—" : money(data.price);
+			const valueText = data?.marketValue === undefined ? "—" : money(data.marketValue);
+			const weightText = data?.weight === undefined ? "—" : (data.weight * 100).toFixed(1) + "%";
+			let returnText = "—";
+			let rowClass = "holding-row";
+			if (data?.returnData !== undefined) {
+				const ret = data.returnData;
+				rowClass += " " + returnClass(ret.dollarReturn);
+				returnText = `${money(ret.dollarReturn)} (${percent(ret.percentReturn)})`;
+			}
+			return `<li>
+				<button type="button" class="${rowClass}" data-symbol="${escapeHtml(symbol)}">
+					<span class="holding-main">
+						<span class="holding-symbol">${escapeHtml(symbol)}</span>
+						<span class="holding-shares muted">${holding.shares} shares · avg ${money(holding.avgCostPerShare)}</span>
+					</span>
+					<span class="holding-metrics">
+						<span><span class="metric-label">Price</span>${priceText}</span>
+						<span><span class="metric-label">Value</span>${valueText}</span>
+						<span><span class="metric-label">Weight</span>${weightText}</span>
+						<span><span class="metric-label">Return</span>${returnText}</span>
+					</span>
+				</button>
+			</li>`;
+		})
+		.join("");
 }
 
 export function transactionsHtml(transactions: TransactionData[]): string {
+	return transactionsCardsHtml(transactions);
+}
+
+export function transactionsCardsHtml(transactions: TransactionData[]): string {
 	if (transactions.length === 0) {
 		return "";
 	}
 	return transactions
 		.map((t) => {
-			const price = t.price === undefined ? "" : " @ " + money(t.price);
-			return `<li>${t.type} ${t.shares} ${escapeHtml(t.symbol)}${price}</li>`;
+			const typeClass = t.type === "buy" ? "tx-buy" : "tx-sell";
+			const price = t.price === undefined ? "" : `<span class="tx-price">@ ${money(t.price)}</span>`;
+			return `<li class="transaction-item ${typeClass}">
+				<span class="tx-type">${t.type === "buy" ? "Buy" : "Sell"}</span>
+				<span class="tx-body">${t.shares} shares · <strong>${escapeHtml(t.symbol)}</strong> ${price}</span>
+			</li>`;
 		})
 		.join("");
+}
+
+export function transactionsForSymbolHtml(transactions: TransactionData[], symbol: string): string {
+	const filtered = transactions.filter((t) => t.symbol.toLowerCase() === symbol.toLowerCase());
+	return transactionsCardsHtml(filtered);
 }
 
 export function valueHtml(totalValue: number): string {
@@ -45,27 +156,98 @@ export function weightsHtml(weights: Record<string, number>): string {
 	if (entries.length === 0) {
 		return "Weights: none yet.";
 	}
-	return "Weights: " + entries.map(([symbol, w]) => `${escapeHtml(symbol)} ${w.toFixed(2)}`).join(", ");
+	return "Weights: " + entries.map(([sym, w]) => `${escapeHtml(sym)} ${(w * 100).toFixed(1)}%`).join(", ");
 }
 
 export function returnsHtml(returns: HoldingReturn): string {
-	return `Return: ${money(returns.dollarReturn)} (${(returns.percentReturn * 100).toFixed(1)}%)`;
+	return `Return: ${money(returns.dollarReturn)} (${percent(returns.percentReturn)})`;
+}
+
+export function formatReturnLine(returns: HoldingReturn): string {
+	return `${money(returns.dollarReturn)} (${percent(returns.percentReturn)})`;
 }
 
 export function perHoldingReturnsHtml(returns: Record<string, HoldingReturn>): string {
 	return Object.entries(returns)
 		.map(([symbol, ret]) => {
-			const cls = ret.dollarReturn >= 0 ? "gain" : "loss";
-			return `<li class="${cls}">${escapeHtml(symbol)}: ${money(ret.dollarReturn)} (${(ret.percentReturn * 100).toFixed(1)}%)</li>`;
+			const cls = returnClass(ret.dollarReturn);
+			return `<li class="performance-item ${cls}">
+				<span class="perf-symbol">${escapeHtml(symbol)}</span>
+				<span class="perf-values">${money(ret.dollarReturn)} <span class="muted">(${percent(ret.percentReturn)})</span></span>
+			</li>`;
 		})
 		.join("");
 }
 
+export function priceFieldHtml(holding: HoldingData): string {
+	return `<label class="field price-field">
+		<span class="field-label">${escapeHtml(holding.symbol)}</span>
+		<input type="number" step="any" min="0" data-symbol="${escapeHtml(holding.symbol)}" inputmode="decimal" aria-label="Current price for ${escapeHtml(holding.symbol)}">
+	</label>`;
+}
+
 export function pricesHtml(holdings: HoldingData[]): string {
-	return holdings
-		.map(
-			(h) =>
-				`<label>${escapeHtml(h.symbol)} price: <input type="number" step="any" min="0" data-symbol="${escapeHtml(h.symbol)}"></label>`,
-		)
-		.join("");
+	return holdings.map((h) => priceFieldHtml(h)).join("");
+}
+
+export function largestHolding(weights: Record<string, number>): { symbol: string; weight: number } | undefined {
+	let best: { symbol: string; weight: number } | undefined;
+	for (const [symbol, weight] of Object.entries(weights)) {
+		if (best === undefined || weight > best.weight) {
+			best = { symbol, weight };
+		}
+	}
+	return best;
+}
+
+export function allocationParts(weights: Record<string, number>): {
+	style: string;
+	legendHtml: string;
+} {
+	const entries = Object.entries(weights).sort((a, b) => b[1] - a[1]);
+	if (entries.length === 0) {
+		return { style: "", legendHtml: "" };
+	}
+	let start = 0;
+	const stops: string[] = [];
+	const legend: string[] = [];
+	for (let i = 0; i < entries.length; i++) {
+		const [symbol, weight] = entries[i];
+		const pct = weight * 100;
+		const end = start + pct;
+		const color = ALLOCATION_COLORS[i % ALLOCATION_COLORS.length];
+		stops.push(`${color} ${start.toFixed(2)}% ${end.toFixed(2)}%`);
+		start = end;
+		legend.push(
+			`<div class="legend-row">
+				<span class="legend-swatch" style="background:${color}"></span>
+				<span class="legend-symbol">${escapeHtml(symbol)}</span>
+				<span class="legend-pct">${pct.toFixed(1)}%</span>
+			</div>`,
+		);
+	}
+	return {
+		style: `background: conic-gradient(${stops.join(", ")});`,
+		legendHtml: legend.join(""),
+	};
+}
+
+export function holdingDetailStatsHtml(holding: HoldingData, metrics: HoldingMetrics | undefined): string {
+	const priceText = metrics?.price === undefined ? "Not set — fetch live or enter a price" : money(metrics.price);
+	const valueText = metrics?.marketValue === undefined ? "—" : money(metrics.marketValue);
+	const weightText = metrics?.weight === undefined ? "—" : (metrics.weight * 100).toFixed(1) + "% of portfolio";
+	let returnBlock = '<p class="muted">Add a current price to see unrealized return.</p>';
+	if (metrics?.returnData !== undefined) {
+		const ret = metrics.returnData;
+		const cls = returnClass(ret.dollarReturn);
+		returnBlock = `<p class="detail-return ${cls}">${money(ret.dollarReturn)} <span class="muted">(${percent(ret.percentReturn)})</span></p>`;
+	}
+	return `<dl class="detail-grid">
+		<div><dt>Shares</dt><dd>${holding.shares}</dd></div>
+		<div><dt>Average cost</dt><dd>${money(holding.avgCostPerShare)}</dd></div>
+		<div><dt>Current price</dt><dd>${priceText}</dd></div>
+		<div><dt>Market value</dt><dd>${valueText}</dd></div>
+		<div><dt>Weight</dt><dd>${weightText}</dd></div>
+		<div><dt>Unrealized return</dt><dd>${returnBlock}</dd></div>
+	</dl>`;
 }
