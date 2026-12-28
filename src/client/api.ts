@@ -317,6 +317,22 @@ export async function getPerHoldingReturns(
 	return toHoldingReturns(body.value);
 }
 
+export async function getLivePrices(fetchLike: FetchLike, symbols: string[]): Promise<Result<Prices, string>> {
+	if (symbols.length === 0) {
+		return { ok: false, error: "at least one symbol is required" };
+	}
+	const query = new URLSearchParams({ symbols: symbols.join(",") });
+	const body = await getJson(fetchLike, "prices?" + query.toString());
+	if (body.ok === false) {
+		return body;
+	}
+	const fields = fieldsOf(body.value);
+	if (fields === undefined) {
+		return { ok: false, error: "expected a prices response object" };
+	}
+	return toNumberRecord(fields.prices);
+}
+
 // POST FUNCTIONS
 
 export async function createPortfolio(fetchLike: FetchLike): Promise<Result<HoldingData[], string>> {

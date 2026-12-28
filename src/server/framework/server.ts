@@ -210,6 +210,6 @@ export function startServer<Service>(
 			send(response, fail(500, String(error)), cors);
 		}
 	});
-	server.listen(port);
+	server.listen({ port, host: "0.0.0.0" });
 	return server;
 }

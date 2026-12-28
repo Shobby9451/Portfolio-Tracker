@@ -4,6 +4,7 @@ import {
 	type FetchLike,
 	getHolding,
 	getHoldings,
+	getLivePrices,
 	getPerHoldingReturns,
 	getPortfolioReturns,
 	getTotalValue,
@@ -41,6 +42,7 @@ export class PortfolioPage {
 	private readonly sellSymbol: HTMLInputElement;
 	private readonly sellSharesInput: HTMLInputElement;
 	private readonly pricesDiv: HTMLElement;
+	private readonly fetchLiveButton: HTMLButtonElement;
 	private readonly refreshButton: HTMLButtonElement;
 	private readonly valuePara: HTMLElement;
 	private readonly weightsPara: HTMLElement;
@@ -64,6 +66,7 @@ export class PortfolioPage {
 		this.sellSymbol = requireElement(document, "sell-symbol") as HTMLInputElement;
 		this.sellSharesInput = requireElement(document, "sell-shares") as HTMLInputElement;
 		this.pricesDiv = requireElement(document, "prices");
+		this.fetchLiveButton = requireElement(document, "fetch-live-prices") as HTMLButtonElement;
 		this.refreshButton = requireElement(document, "refresh-values") as HTMLButtonElement;
 		this.valuePara = requireElement(document, "value");
 		this.weightsPara = requireElement(document, "weights");
@@ -83,6 +86,7 @@ export class PortfolioPage {
 			void this.onSell();
 		});
 		this.lookupButton.addEventListener("click", () => void this.onLookup());
+		this.fetchLiveButton.addEventListener("click", () => void this.onFetchLivePrices());
 		this.refreshButton.addEventListener("click", () => void this.onRefreshValues());
 		await this.refreshAll();
 	}
@@ -186,6 +190,41 @@ export class PortfolioPage {
 		}
 		this.clearMessage();
 		this.lookupResult.textContent = holdingHtml(result.value);
+	}
+
+	private applyPricesToInputs(prices: Prices): void {
+		const inputs = this.pricesDiv.querySelectorAll("input");
+		for (const input of inputs) {
+			const symbol = input.dataset.symbol;
+			if (symbol === undefined) {
+				continue;
+			}
+			const price = prices[symbol.toUpperCase()] ?? prices[symbol];
+			if (price !== undefined) {
+				input.value = String(price);
+			}
+		}
+	}
+
+	private async onFetchLivePrices(): Promise<void> {
+		const holdings = await getHoldings(this.fetchLike);
+		if (holdings.ok === false) {
+			this.showMessage(holdings.error);
+			return;
+		}
+		if (holdings.value.length === 0) {
+			this.showMessage("Add holdings before fetching live prices.");
+			return;
+		}
+		const symbols = holdings.value.map((holding) => holding.symbol);
+		const quoted = await getLivePrices(this.fetchLike, symbols);
+		if (quoted.ok === false) {
+			this.showMessage(quoted.error);
+			return;
+		}
+		this.applyPricesToInputs(quoted.value);
+		this.clearMessage();
+		await this.onRefreshValues();
 	}
 
 	private readPrices(): Result<Prices, string> {

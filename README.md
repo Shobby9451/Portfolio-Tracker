@@ -13,7 +13,7 @@ Many portfolio dashboards bury the math. This app keeps the core questions visib
 - Am I concentrated in one name?
 - Which holding is helping or hurting?
 
-You enter current prices yourself, so the calculations stay inspectable. Nothing is hidden behind a brokerage feed.
+You can enter current prices yourself or pull delayed quotes through the server, so the calculations stay inspectable.
 
 ## Features
 
@@ -23,6 +23,7 @@ You enter current prices yourself, so the calculations stay inspectable. Nothing
 - Compute total value, position weights, portfolio return, and per-holding return from current prices
 - Keep a chronological buy/sell history
 - Save holdings and transactions to disk and restore them on restart
+- Fetch delayed live quotes for your holdings (`GET /prices`) and fill the price fields in one click
 
 ## How the numbers work
 
@@ -62,6 +63,26 @@ Useful commands:
 
 Saved data lives in `data/portfolios.json`. That file is local runtime state and is not meant to be committed.
 
+## Deploy on Render
+
+[Render](https://render.com) runs this app on a public URL so you do not need your laptop online for a demo.
+
+1. Push the repo to GitHub (if it is not there already).
+2. In Render: **New** → **Web Service** → connect the repo (or **Blueprint** and point at `render.yaml` in the repo root).
+3. Confirm settings (or use the blueprint defaults):
+   - **Build command:** `pnpm install --frozen-lockfile && pnpm run build:client && pnpm run build`
+   - **Start command:** `pnpm start`
+   - **Environment:** `NODE_ENV=production` (Render sets `PORT` automatically.)
+4. Deploy. Open the `https://….onrender.com` URL when the service is live.
+
+**Notes for demos**
+
+- On the **free** plan the service may **sleep** after idle time; the first visit can take ~30 seconds to wake up.
+- Portfolio data is stored on the instance disk (`data/portfolios.json`). Redeploys or disk resets can clear it—fine for a sample portfolio, not for long-term storage.
+- Live quote requests go from Render to Yahoo’s public chart API; if quotes fail, try again later (see `GET /prices` in [API.md](API.md)).
+
+After deploy, add your live URL next to the YouTube demo link at the top of this README.
+
 ## Project layout
 
 ```
@@ -84,7 +105,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the layering, strengths, and current 
 ## Current limits
 
 - One portfolio per running server
-- Current prices are entered by the user; there is no live market-data feed
+- Live quotes use a public chart API on the server; manual entry still works if quotes fail
 - The client checks API response shapes by hand
 
 ## Background
