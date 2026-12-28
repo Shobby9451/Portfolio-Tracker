@@ -1,8 +1,9 @@
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { dispatch } from "../src/server/framework/router";
+import { clearQuoteCacheForTests } from "../src/server/prices";
 import { routes } from "../src/server/routes";
 import { type AppService, startService } from "../src/server/service";
 
@@ -317,5 +318,42 @@ describe("Viewing transaction history", () => {
 			{ type: "buy", symbol: "NVDA", shares: 10, price: 200 },
 			{ type: "sell", symbol: "NVDA", shares: 4 },
 		]);
+	});
+});
+
+describe("Live market prices", () => {
+	beforeEach(() => {
+		vi.stubGlobal("fetch", (url: string): Promise<Response> => {
+			const symbol = decodeURIComponent(url.split("/chart/")[1]?.split("?")[0] ?? "");
+			const quotes: Record<string, number> = { NVDA: 250.5, MSFT: 400 };
+			const price = quotes[symbol];
+			if (price === undefined) {
+				return Promise.resolve(new Response("missing", { status: 404 }));
+			}
+			return Promise.resolve(
+				new Response(JSON.stringify({ chart: { result: [{ meta: { regularMarketPrice: price } }] } }), {
+					status: 200,
+				}),
+			);
+		});
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		clearQuoteCacheForTests();
+	});
+
+	test("returns prices for requested symbols", async () => {
+		const { service } = await bareService();
+		const res = await dispatch(routes, service, "GET", "/prices?symbols=NVDA,MSFT", undefined);
+		expect(res.status).toBe(200);
+		expect(res.body).toEqual({ prices: { NVDA: 250.5, MSFT: 400 } });
+	});
+
+	test("missing symbols parameter is rejected", async () => {
+		const { service } = await bareService();
+		const res = await dispatch(routes, service, "GET", "/prices", undefined);
+		expect(res.status).toBe(400);
+		expect(res.body).toEqual({ error: "query parameter symbols is required (for example symbols=NVDA,MSFT)" });
 	});
 });

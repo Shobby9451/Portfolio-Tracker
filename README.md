@@ -13,7 +13,7 @@ Many portfolio dashboards bury the math. This app keeps the core questions visib
 - Am I concentrated in one name?
 - Which holding is helping or hurting?
 
-You enter current prices yourself, so the calculations stay inspectable. Nothing is hidden behind a brokerage feed.
+You can enter current prices yourself or pull delayed quotes through the server, so the calculations stay inspectable.
 
 ## Features
 
@@ -23,6 +23,7 @@ You enter current prices yourself, so the calculations stay inspectable. Nothing
 - Compute total value, position weights, portfolio return, and per-holding return from current prices
 - Keep a chronological buy/sell history
 - Save holdings and transactions to disk and restore them on restart
+- Fetch delayed live quotes for your holdings (`GET /prices`) and fill the price fields in one click
 
 ## How the numbers work
 
@@ -84,7 +85,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the layering, strengths, and current 
 ## Current limits
 
 - One portfolio per running server
-- Current prices are entered by the user; there is no live market-data feed
+- Live quotes use a public chart API on the server; manual entry still works if quotes fail
 - The client checks API response shapes by hand
 
 ## Background

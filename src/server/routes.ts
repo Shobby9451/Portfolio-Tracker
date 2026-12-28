@@ -1,5 +1,6 @@
 import { Portfolio, Prices } from "../portfolio";
 import { fail, type HttpRequest, type HttpResponse, type Route, respond } from "./framework/router";
+import { fetchLivePrices } from "./prices";
 import { AppService, saveService } from "./service";
 
 /**
@@ -16,6 +17,7 @@ export const routes: Route<AppService>[] = [
 	{ method: "GET", pattern: "/returns", handler: getPortfolioReturns },
 	{ method: "GET", pattern: "/returns/per-holding", handler: getPerHoldingReturns },
 	{ method: "GET", pattern: "/transactions", handler: getTransactions },
+	{ method: "GET", pattern: "/prices", handler: getLivePrices },
 ];
 
 /**
@@ -298,4 +300,24 @@ export function getTransactions(request: HttpRequest, service: AppService): Http
 		return fail(404, "no portfolio");
 	}
 	return respond(200, portfolio.transactions);
+}
+
+/**
+ * Fetches live market prices for comma-separated tickers in `?symbols=NVDA,MSFT`.
+ * Does not require a portfolio; holdings on the page supply the symbol list.
+ */
+export async function getLivePrices(request: HttpRequest, _service: AppService): Promise<HttpResponse> {
+	const raw = request.query.symbols;
+	if (raw === undefined || raw.trim() === "") {
+		return fail(400, "query parameter symbols is required (for example symbols=NVDA,MSFT)");
+	}
+	const symbols = raw
+		.split(",")
+		.map((part) => part.trim())
+		.filter((part) => part !== "");
+	const fetched = await fetchLivePrices(symbols);
+	if (fetched.ok === false) {
+		return fail(502, fetched.error);
+	}
+	return respond(200, { prices: fetched.value });
 }

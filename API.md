@@ -119,6 +119,18 @@ Returns the history of buys and sells in the order they occurred. Only valid tra
 * Errors:
     * `404` `{ error: "no portfolio" }` when no portfolio exists yet.
 
+### GET /prices
+
+Fetches delayed market quotes for a comma-separated list of tickers.
+
+* Parameters: `symbols` (query), for example `symbols=NVDA,MSFT`.
+* Success: `200` with `{ prices: Record<string, number> }`. Keys are uppercase symbols; values are latest prices from the quote provider.
+* Errors:
+    * `400` when `symbols` is missing or empty.
+    * `502` with an `{ error }` body when a quote cannot be fetched or validated (no price is treated as zero).
+
+Manual price entry in the UI still works if live quotes fail.
+
 ### Unknown routes
 
 A method and path combination with no matching route returns `404` with
