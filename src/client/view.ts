@@ -1,8 +1,13 @@
 import type { HoldingData, HoldingReturn, TransactionData } from "./api";
 
-/** Escapes text for safe use inside HTML. */
+/** Escapes text for safe use inside HTML and double-quoted attributes. */
 export function escapeHtml(text: string): string {
-	return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+	return text
+		.replaceAll("&", "&amp;")
+		.replaceAll("<", "&lt;")
+		.replaceAll(">", "&gt;")
+		.replaceAll('"', "&quot;")
+		.replaceAll("'", "&#39;");
 }
 
 export function money(amount: number): string {
@@ -32,6 +37,46 @@ export type HoldingMetrics = {
 	weight?: number;
 	returnData?: HoldingReturn;
 };
+
+export function buildHoldingMetricsMap(
+	holdings: HoldingData[],
+	metrics: {
+		prices?: Record<string, number>;
+		weights?: Record<string, number>;
+		perHolding?: Record<string, HoldingReturn>;
+	},
+): Record<string, HoldingMetrics> {
+	const map: Record<string, HoldingMetrics> = {};
+	for (const holding of holdings) {
+		const symbol = holding.symbol;
+		const price = metrics.prices?.[symbol];
+		const weight = metrics.weights?.[symbol];
+		const returnData = metrics.perHolding?.[symbol];
+		const entry: HoldingMetrics = {};
+		if (price !== undefined) {
+			entry.price = price;
+			entry.marketValue = holding.shares * price;
+		}
+		if (weight !== undefined) {
+			entry.weight = weight;
+		}
+		if (returnData !== undefined) {
+			entry.returnData = returnData;
+		}
+		map[symbol] = entry;
+	}
+	return map;
+}
+
+export function returnTone(dollarReturn: number): string {
+	if (dollarReturn > 0) {
+		return "positive";
+	}
+	if (dollarReturn < 0) {
+		return "negative";
+	}
+	return "neutral";
+}
 
 export function holdingHtml(holding: HoldingData): string {
 	return `${escapeHtml(holding.symbol)}: ${holding.shares} shares @ ${money(holding.avgCostPerShare)} avg cost`;
@@ -134,16 +179,15 @@ export function perHoldingReturnsHtml(returns: Record<string, HoldingReturn>): s
 		.join("");
 }
 
+export function priceFieldHtml(holding: HoldingData): string {
+	return `<label class="field price-field">
+		<span class="field-label">${escapeHtml(holding.symbol)}</span>
+		<input type="number" step="any" min="0" data-symbol="${escapeHtml(holding.symbol)}" inputmode="decimal" aria-label="Current price for ${escapeHtml(holding.symbol)}">
+	</label>`;
+}
+
 export function pricesHtml(holdings: HoldingData[]): string {
-	return holdings
-		.map(
-			(h) =>
-				`<label class="field price-field">
-					<span class="field-label">${escapeHtml(h.symbol)}</span>
-					<input type="number" step="any" min="0" data-symbol="${escapeHtml(h.symbol)}" inputmode="decimal" aria-label="Current price for ${escapeHtml(h.symbol)}">
-				</label>`,
-		)
-		.join("");
+	return holdings.map((h) => priceFieldHtml(h)).join("");
 }
 
 export function largestHolding(weights: Record<string, number>): { symbol: string; weight: number } | undefined {

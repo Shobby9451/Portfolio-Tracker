@@ -106,19 +106,6 @@
 	},
 	"overrides": [
 		{
-			"includes": ["**/src/app.ts"],
-			"linter": {
-				"rules": {
-					"complexity": {
-						"noExcessiveLinesPerFunction": "off"
-					},
-					"style": {
-						"noExcessiveLinesPerFile": "off"
-					}
-				}
-			}
-		},
-		{
 			"includes": ["**/test/**/*.ts"],
 			"linter": {
 				"rules": {
