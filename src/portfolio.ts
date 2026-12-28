@@ -1,13 +1,10 @@
 /**
- * Begin by defining one holding of a security
- *
  * A holding of one stock in the portfolio.
  *
  * INVARIANTS:
  * - symbol is a non-empty string
  * - shares is a positive number
  * - avgCostPerShare is a positive number
- *
  */
 
 export type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
@@ -17,10 +14,7 @@ export function unwrap<T, E>(result: Result<T, E>): T {
 	throw new Error("unwrapped an error Result");
 }
 
-// current price per share with the key of the associated stock symbol
-// This data type is for caller supplied current prices, later iterations of this
-// software can use APIs to supply the current stock prices online
-
+/** Current price per share, keyed by symbol. Callers supply these prices. */
 export type Prices = Record<string, number>;
 
 export type Transaction = { type: "buy" | "sell"; symbol: string; shares: number; price?: number };
@@ -30,7 +24,7 @@ export class Holding {
 	private _shares: number;
 	private _avgCostPerShare: number;
 
-	constructor(symbol: string, shares: number, avgCostPerShare: number) {
+	public constructor(symbol: string, shares: number, avgCostPerShare: number) {
 		if (symbol === "") {
 			throw new Error("symbol cannot be empty");
 		}
@@ -45,13 +39,13 @@ export class Holding {
 		this._avgCostPerShare = avgCostPerShare;
 	}
 
-	get symbol(): string {
+	public get symbol(): string {
 		return this._symbol;
 	}
-	get shares(): number {
+	public get shares(): number {
 		return this._shares;
 	}
-	get avgCostPerShare(): number {
+	public get avgCostPerShare(): number {
 		return this._avgCostPerShare;
 	}
 }
@@ -68,7 +62,7 @@ export class Portfolio {
 	private _holdings: Holding[];
 	private _transactions: Transaction[];
 
-	constructor(holdings: Holding[], transactions: Transaction[] = []) {
+	public constructor(holdings: Holding[], transactions: Transaction[] = []) {
 		for (let i = 0; i < holdings.length; i = i + 1) {
 			for (let j = i + 1; j < holdings.length; j = j + 1) {
 				if (holdings[i].symbol === holdings[j].symbol) {
@@ -81,7 +75,7 @@ export class Portfolio {
 	}
 
 	/**
-	 * Returns a fresh list of all porfolio holdings
+	 * Returns a fresh list of all portfolio holdings
 	 *
 	 *
 	 * Preconditions:
@@ -92,7 +86,7 @@ export class Portfolio {
 	 *
 	 * @returns the a list of all holdings in portfolio, or an empty list if an empty portfolio
 	 */
-	get holdings(): Holding[] {
+	public get holdings(): Holding[] {
 		return [...this._holdings];
 	}
 
@@ -108,7 +102,7 @@ export class Portfolio {
 	 *
 	 * @returns the a list of all transactions in portfolio, or an empty list currently no transactions
 	 */
-	get transactions(): Transaction[] {
+	public get transactions(): Transaction[] {
 		return [...this._transactions];
 	}
 
@@ -122,7 +116,7 @@ export class Portfolio {
 	 * @returns returns the holding of the stock we are looking for or an error message
 	 *
 	 */
-	findHolding(symbol: string): Result<Holding, string> {
+	public findHolding(symbol: string): Result<Holding, string> {
 		const found = this._holdings.find((h) => h.symbol === symbol);
 		if (found === undefined) {
 			return { ok: false, error: "stock does not exist in current portfolio" };
@@ -143,7 +137,7 @@ export class Portfolio {
 	 * @param price the price per share of the stock we are buying
 	 * @returns the a list of all holdings in portfolio, or an empty list if an empty portfolio
 	 */
-	buyShares(symbol: string, shares: number, price: number): Result<Portfolio, string> {
+	public buyShares(symbol: string, shares: number, price: number): Result<Portfolio, string> {
 		if (symbol === "") {
 			return { ok: false, error: "symbol cannot be empty" };
 		} else if (shares <= 0) {
@@ -186,7 +180,7 @@ export class Portfolio {
 	 * @param shares the number of shares of the stock we are selling
 	 * @returns an updated portfolio of with our reduced positions, or error message
 	 */
-	sellShares(symbol: string, shares: number): Result<Portfolio, string> {
+	public sellShares(symbol: string, shares: number): Result<Portfolio, string> {
 		const found = this.findHolding(symbol);
 		if (shares <= 0) {
 			return { ok: false, error: "cannot sell zero or negative shares" };
@@ -224,7 +218,7 @@ export class Portfolio {
 	 * @param prices the current prices of our respective holdings
 	 * @returns the total value of stock portfolio in USD, or error message
 	 */
-	getTotalValue(prices: Prices): Result<number, string> {
+	public getTotalValue(prices: Prices): Result<number, string> {
 		if (this._holdings.length === 0) {
 			return { ok: false, error: "portfolio holdings cannot be empty" };
 		}
@@ -252,7 +246,7 @@ export class Portfolio {
 	 * @param prices the current prices of our respective holdings
 	 *@returns an record that shows each security and each respective weight, or an error message
 	 */
-	getWeights(prices: Prices): Result<Record<string, number>, string> {
+	public getWeights(prices: Prices): Result<Record<string, number>, string> {
 		const total = this.getTotalValue(prices);
 		if (this._holdings.length === 0) {
 			return { ok: false, error: "portfolio holdings cannot be empty" };
@@ -279,7 +273,7 @@ export class Portfolio {
 	 * @param prices the current prices of our respective holdings
 	 * @returns a record that shows the dollar and percentage return, or error message
 	 */
-	getPortfolioReturns(prices: Prices): Result<{ dollarReturn: number; percentReturn: number }, string> {
+	public getPortfolioReturns(prices: Prices): Result<{ dollarReturn: number; percentReturn: number }, string> {
 		const total = this.getTotalValue(prices);
 		if (this._holdings.length === 0) {
 			return { ok: false, error: "portfolio holdings cannot be empty" };
@@ -309,7 +303,7 @@ export class Portfolio {
 	 * @param prices the current prices of our respective holdings
 	 * @returns a record that shows the stock holding symbol with its respective dollar and percentage return, or an error message
 	 */
-	getPerHoldingReturns(
+	public getPerHoldingReturns(
 		prices: Prices,
 	): Result<Record<string, { dollarReturn: number; percentReturn: number }>, string> {
 		if (this._holdings.length === 0) {

@@ -19,9 +19,9 @@ async function serviceWithPortfolio(): Promise<{ service: AppService; path: stri
 }
 
 /**
- * Helper function to create service with no portfolio
- * REMEMBER: This is part of the functionality, users must first create an empty
- * portfolio using "POST/portfolios" or it will result in 404, "no portfolio"
+ * Helper function to create a service with no portfolio.
+ * Users must first create an empty portfolio with POST /portfolios,
+ * otherwise later requests return 404 "no portfolio".
  */
 async function bareService(): Promise<{ service: AppService; path: string }> {
 	const dir = await mkdtemp(join(tmpdir(), "portfolios-"));
@@ -30,7 +30,7 @@ async function bareService(): Promise<{ service: AppService; path: string }> {
 	return { service, path };
 }
 
-describe("Story 1: Viewing the holdings in my portfolio", () => {
+describe("Viewing the holdings in my portfolio", () => {
 	test("shows holdings with correct symbol, shares, and average price", async () => {
 		const { service } = await serviceWithPortfolio(); // pull service from result of serviceWithPortfolio
 		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
@@ -61,7 +61,7 @@ describe("Story 1: Viewing the holdings in my portfolio", () => {
 	});
 });
 
-describe("Story 2: Buying shares", () => {
+describe("Buying shares", () => {
 	test("buying more of a held security updates the weighted average", async () => {
 		const { service } = await serviceWithPortfolio();
 		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
@@ -108,7 +108,7 @@ describe("Story 2: Buying shares", () => {
 	});
 });
 
-describe("Story 3: Selling shares", () => {
+describe("Selling shares", () => {
 	test("partial sell reduces shares and leaves average cost unchanged", async () => {
 		const { service } = await serviceWithPortfolio();
 		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
@@ -147,8 +147,8 @@ describe("Story 3: Selling shares", () => {
 	});
 });
 
-describe("Story 4: Viewing weights and returns", () => {
-	async function serviceWithStory4Portfolio(): Promise<AppService> {
+describe("Viewing weights and returns", () => {
+	async function serviceWithTwoHoldings(): Promise<AppService> {
 		const { service } = await serviceWithPortfolio();
 		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
 		await dispatch(routes, service, "POST", "/buy", { symbol: "MSFT", shares: 10, price: 300 });
@@ -156,14 +156,14 @@ describe("Story 4: Viewing weights and returns", () => {
 	}
 
 	test("total value is the sum of shares times price", async () => {
-		const service = await serviceWithStory4Portfolio();
+		const service = await serviceWithTwoHoldings();
 		const res = await dispatch(routes, service, "GET", "/value?NVDA=250&MSFT=400", undefined);
 		expect(res.status).toBe(200);
 		expect(res.body).toEqual({ totalValue: 6500 });
 	});
 
 	test("weights are proportional to value and sum to 1", async () => {
-		const service = await serviceWithStory4Portfolio();
+		const service = await serviceWithTwoHoldings();
 		const res = await dispatch(routes, service, "GET", "/weights?NVDA=250&MSFT=400", undefined);
 		expect(res.status).toBe(200);
 		const body = res.body as { weights: Record<string, number> };
@@ -173,14 +173,14 @@ describe("Story 4: Viewing weights and returns", () => {
 	});
 
 	test("returns are dollar and percent gain over cost", async () => {
-		const service = await serviceWithStory4Portfolio();
+		const service = await serviceWithTwoHoldings();
 		const res = await dispatch(routes, service, "GET", "/returns?NVDA=250&MSFT=400", undefined);
 		expect(res.status).toBe(200);
 		expect(res.body).toEqual({ dollarReturn: 1500, percentReturn: 0.3 });
 	});
 
 	test("missing price is rejected instead of treated as zero", async () => {
-		const service = await serviceWithStory4Portfolio();
+		const service = await serviceWithTwoHoldings();
 		const res = await dispatch(routes, service, "GET", "/value?NVDA=250", undefined);
 		expect(res.status).toBe(400);
 		expect(res.body).toEqual({ error: "missing current price for MSFT" });
@@ -243,8 +243,8 @@ describe("Routing", () => {
 	});
 });
 
-describe("Story 7: Viewing per-holding returns", () => {
-	async function serviceWithStory7Portfolio(): Promise<AppService> {
+describe("Viewing per-holding returns", () => {
+	async function serviceWithReturnHoldings(): Promise<AppService> {
 		const { service } = await serviceWithPortfolio();
 		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
 		await dispatch(routes, service, "POST", "/buy", { symbol: "MSFT", shares: 10, price: 300 });
@@ -252,7 +252,7 @@ describe("Story 7: Viewing per-holding returns", () => {
 	}
 
 	test("shows each holding's dollar and percent return", async () => {
-		const service = await serviceWithStory7Portfolio();
+		const service = await serviceWithReturnHoldings();
 		const res = await dispatch(routes, service, "GET", "/returns/per-holding?NVDA=250&MSFT=360", undefined);
 		expect(res.status).toBe(200);
 		expect(res.body).toEqual({
@@ -262,14 +262,14 @@ describe("Story 7: Viewing per-holding returns", () => {
 	});
 
 	test("missing price is rejected and names the missing symbol", async () => {
-		const service = await serviceWithStory7Portfolio();
+		const service = await serviceWithReturnHoldings();
 		const res = await dispatch(routes, service, "GET", "/returns/per-holding?NVDA=250", undefined);
 		expect(res.status).toBe(400);
 		expect(res.body).toEqual({ error: "Missing price for holding MSFT" });
 	});
 });
 
-describe("Story 8: Viewing transaction history", () => {
+describe("Viewing transaction history", () => {
 	test("buy then sell shows entries in order", async () => {
 		const { service } = await serviceWithPortfolio();
 		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });

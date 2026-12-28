@@ -1,7 +1,5 @@
 import type { Result } from "../result";
 
-
-
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
 export type HoldingData = {
@@ -28,8 +26,8 @@ function pricesQuery(prices: Prices): string {
 	return new URLSearchParams(Object.entries(prices).map(([symbol, price]) => [symbol, String(price)])).toString();
 }
 /**
- * 
- * 
+ *
+ *
  * The fields of a JSON object.
  *
  * @param {unknown} value a parsed JSON value
@@ -130,7 +128,7 @@ function failureMessage(status: number, body: unknown): string {
  * exception.
  *
  * @param {FetchLike} fetchLike the function to send the request with
- * @param {string} url a relative URL 
+ * @param {string} url a relative URL
  * @returns {Promise<Result<unknown, string>>} the parsed body; or the server's error message for a
  *   failure status, or "could not reach the portfolio service: <reason>"; never rejects
  */
@@ -148,7 +146,7 @@ async function getJson(fetchLike: FetchLike, url: string, init?: RequestInit): P
 }
 
 async function postJson(fetchLike: FetchLike, url: string, body: unknown): Promise<Result<unknown, string>> {
-	return getJson(fetchLike, url, {
+	return await getJson(fetchLike, url, {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify(body),
@@ -278,7 +276,10 @@ export async function getTotalValue(fetchLike: FetchLike, prices: Prices): Promi
 	return numberField(fields, "totalValue");
 }
 
-export async function getWeights(fetchLike: FetchLike, prices: Prices): Promise<Result<Record<string, number>, string>> {
+export async function getWeights(
+	fetchLike: FetchLike,
+	prices: Prices,
+): Promise<Result<Record<string, number>, string>> {
 	const body = await getJson(fetchLike, "weights?" + pricesQuery(prices));
 	if (body.ok === false) {
 		return body;
@@ -290,7 +291,10 @@ export async function getWeights(fetchLike: FetchLike, prices: Prices): Promise<
 	return toNumberRecord(fields.weights);
 }
 
-export async function getPortfolioReturns(fetchLike: FetchLike, prices: Prices): Promise<Result<HoldingReturn, string>> {
+export async function getPortfolioReturns(
+	fetchLike: FetchLike,
+	prices: Prices,
+): Promise<Result<HoldingReturn, string>> {
 	const body = await getJson(fetchLike, "returns?" + pricesQuery(prices));
 	if (body.ok === false) {
 		return body;
@@ -302,7 +306,10 @@ export async function getPortfolioReturns(fetchLike: FetchLike, prices: Prices):
 	return toHoldingReturn(body.value);
 }
 
-export async function getPerHoldingReturns(fetchLike: FetchLike, prices: Prices): Promise<Result<Record<string, HoldingReturn>, string>> {
+export async function getPerHoldingReturns(
+	fetchLike: FetchLike,
+	prices: Prices,
+): Promise<Result<Record<string, HoldingReturn>, string>> {
 	const body = await getJson(fetchLike, "returns/per-holding?" + pricesQuery(prices));
 	if (body.ok === false) {
 		return body;
@@ -324,7 +331,12 @@ export async function createPortfolio(fetchLike: FetchLike): Promise<Result<Hold
 	return toList(fields.holdings, toHolding);
 }
 
-export async function buyShares(fetchLike: FetchLike, symbol: string, shares: number, price: number): Promise<Result<HoldingData[], string>> {
+export async function buyShares(
+	fetchLike: FetchLike,
+	symbol: string,
+	shares: number,
+	price: number,
+): Promise<Result<HoldingData[], string>> {
 	const body = await postJson(fetchLike, "buy", { symbol, shares, price });
 	if (body.ok === false) {
 		return body;
@@ -336,7 +348,11 @@ export async function buyShares(fetchLike: FetchLike, symbol: string, shares: nu
 	return toList(fields.holdings, toHolding);
 }
 
-export async function sellShares(fetchLike: FetchLike, symbol: string, shares: number): Promise<Result<HoldingData[], string>> {
+export async function sellShares(
+	fetchLike: FetchLike,
+	symbol: string,
+	shares: number,
+): Promise<Result<HoldingData[], string>> {
 	const body = await postJson(fetchLike, "sell", { symbol, shares });
 	if (body.ok === false) {
 		return body;

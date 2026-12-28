@@ -63,6 +63,9 @@ export function perHoldingReturnsHtml(returns: Record<string, HoldingReturn>): s
 
 export function pricesHtml(holdings: HoldingData[]): string {
 	return holdings
-		.map((h) => `<label>${escapeHtml(h.symbol)} price: <input type="number" step="any" min="0" data-symbol="${escapeHtml(h.symbol)}"></label>`)
+		.map(
+			(h) =>
+				`<label>${escapeHtml(h.symbol)} price: <input type="number" step="any" min="0" data-symbol="${escapeHtml(h.symbol)}"></label>`,
+		)
 		.join("");
 }

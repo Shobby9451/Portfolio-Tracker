@@ -13,7 +13,7 @@ export default defineConfig({
 		maxWorkers: 1, // single worker process
 		fileParallelism: false,
 		isolate: false,
-		passWithNoTests: true, // a fresh clone has no tests yet
+		passWithNoTests: true,
 		coverage: {
 			provider: "v8",
 			enabled: false,

@@ -1,6 +1,3 @@
-# metadata intentionally _NOT_ ignored:
-# pnpm-lock.yaml
-
 # compiled resources
 dist/
 
@@ -19,3 +16,6 @@ node_modules/
 # built by `pnpm start` from src/browser.ts; never edit by hand
 public/app.js
 public/app.js.map
+
+# local runtime portfolio data
+data/

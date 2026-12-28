@@ -5,16 +5,14 @@ import { routes } from "./server/routes";
 import { startService } from "./server/service";
 
 /**
- * This file is only necessary for Phase 2 and Phase 3.
- *
- * Starts your project server: `pnpm start`.
+ * Starts the portfolio tracker: `pnpm start`.
  *
  * Builds the service (src/server/service.ts) and starts the REST server on
  * port 3000 (or the PORT environment variable). Uses the routes in
  * src/server/routes.ts, serving any static files in public/. If src/browser.ts exists, it is
  * bundled into public/app.js and rebuilt whenever a source file changes.
  *
- * You can open http://localhost:3000/ in a browser once the server is running.
+ * Open http://localhost:3000/ in a browser once the server is running.
  */
 
 /** The frontend's entry point. Bundled into public/app.js when it exists. */
@@ -68,7 +66,7 @@ async function main(): Promise<void> {
 		const service = await startService("data/portfolios.json");
 		const bundling = await bundleFrontend();
 		startServer(routes, service, port, { staticDir: "public" });
-		process.stdout.write("Server: http://localhost:" + port + "/  (try /health)\n");
+		process.stdout.write("Server: http://localhost:" + port + "/\n");
 		if (bundling) {
 			process.stdout.write(
 				"Bundling " + BROWSER_ENTRY + " into public/app.js on every change; reload the page after editing\n",

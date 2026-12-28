@@ -113,7 +113,8 @@
 						"noExcessiveLinesPerFunction": "off"
 					},
 					"style": {
-						"noExcessiveLinesPerFile": "off"
+						"noExcessiveLinesPerFile": "off",
+						"useNamingConvention": "off"
 					}
 				}
 			}

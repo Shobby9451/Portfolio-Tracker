@@ -12,8 +12,6 @@ import { dispatch, fail, findRoute, type HttpMethod, type HttpResponse, pathOf, 
  * Beyond the routes, the listener also handles CORS and static file serving,
  * so handlers never have to manage these themselves. Anything in `staticDir`
  * whose path matches no route will be served.
- *
- * You should not need to modify this file.
  */
 export type ServerOptions = {
 	/** Send permissive CORS headers and answer preflight requests. Defaults to true. */

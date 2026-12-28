@@ -1,13 +1,7 @@
 /**
- * The course-provided REST framework, as used in Labs 3 and 4. You will not
- * need this until Phase 2 of the project, when you implement your server.
- *
- * A handler is a function that processes a request record into a response record. The
- * framework matches a URL to a route, pulls out
- * path parameters and query parameters, and (in `server.ts`) listens for HTTP
- * requests.
- *
- * You should not need to change anything in this directory.
+ * REST routing helpers. A handler turns a request record into a response record.
+ * The framework matches a URL to a route, pulls out path and query parameters,
+ * and (`server.ts`) listens for HTTP requests.
  */
 
 /** The request methods the framework routes. Anything else is answered 405 by the server. */

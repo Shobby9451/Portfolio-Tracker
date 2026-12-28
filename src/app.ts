@@ -1,6 +1,7 @@
 import {
 	buyShares,
 	createPortfolio,
+	type FetchLike,
 	getHolding,
 	getHoldings,
 	getPerHoldingReturns,
@@ -8,9 +9,8 @@ import {
 	getTotalValue,
 	getTransactions,
 	getWeights,
-	sellShares,
-	type FetchLike,
 	type Prices,
+	sellShares,
 } from "./client/api";
 import {
 	holdingHtml,

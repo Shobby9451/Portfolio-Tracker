@@ -31,7 +31,7 @@ describe("Portfolio constructor tests", () => {
 		);
 	});
 });
-// STORY 1 TESTS REFACTORED
+// Holdings lookup
 
 describe("getHoldings method tests", () => {
 	test("getHoldings succesfully creates fresh array of holdings under portfolio", () => {
@@ -64,11 +64,11 @@ describe("findHolding method tests", () => {
 	});
 });
 
-// STORY 2 TESTS REFACTORED
+// Buying shares
 
 const portfolio1 = new Portfolio([new Holding("NVDA", 10, 200), new Holding("MSFT", 10, 300)]);
 
-const emptyportfolio = new Portfolio([]);
+const emptyPortfolio = new Portfolio([]);
 
 describe("buyShares method tests", () => {
 	test("buying more shares of an existing holding", () => {
@@ -88,7 +88,7 @@ describe("buyShares method tests", () => {
 		}
 	});
 	test("buying shares into an empty portfolio", () => {
-		const result = emptyportfolio.buyShares("NVDA", 10, 300);
+		const result = emptyPortfolio.buyShares("NVDA", 10, 300);
 		expect(result.ok).toEqual(true);
 		if (result.ok === true) {
 			expect(result.value.holdings).toEqual([new Holding("NVDA", 10, 300)]);
@@ -129,7 +129,7 @@ describe("buyShares method tests", () => {
 		expect(portfolio1.buyShares("NVDA", 10, -1)).toEqual({ ok: false, error: "price cannot be zero or negative" }));
 });
 
-// STORY 3 TESTS REFACTORED
+// Selling shares
 
 describe("sellShares methods tests", () => {
 	test("selling all shares of an existing holding", () => {
@@ -183,15 +183,15 @@ describe("sellShares methods tests", () => {
 		}));
 });
 
-// STORY 4 TESTS
+// Weights and returns
 
-const currentprices1: Prices = { NVDA: 250, MSFT: 400 };
+const currentPrices1: Prices = { NVDA: 250, MSFT: 400 };
 
 describe("getTotalValue tests", () => {
 	test("calculates the total value of a portfolio", () =>
 		expect(portfolio1.getTotalValue({ NVDA: 250, MSFT: 350 })).toEqual({ ok: true, value: 6000 }));
 	test("returns error when portfolio holdings are empty", () =>
-		expect(emptyportfolio.getTotalValue({ NVDA: 250 })).toEqual({
+		expect(emptyPortfolio.getTotalValue({ NVDA: 250 })).toEqual({
 			ok: false,
 			error: "portfolio holdings cannot be empty",
 		}));
@@ -204,15 +204,15 @@ describe("getTotalValue tests", () => {
 
 describe("getWeights tests", () => {
 	test("obtain weights of portfolio1", () => {
-		const result = portfolio1.getWeights(currentprices1);
+		const result = portfolio1.getWeights(currentPrices1);
 		expect(result.ok).toBe(true);
 		if (result.ok) {
-			expect(result.value["NVDA"]).toBeCloseTo(2500 / 6500);
-			expect(result.value["MSFT"]).toBeCloseTo(4000 / 6500);
+			expect(result.value.NVDA).toBeCloseTo(2500 / 6500);
+			expect(result.value.MSFT).toBeCloseTo(4000 / 6500);
 		}
 	});
 	test("error occurs when portfolio is empty", () =>
-		expect(emptyportfolio.getWeights(currentprices1)).toEqual({
+		expect(emptyPortfolio.getWeights(currentPrices1)).toEqual({
 			ok: false,
 			error: "portfolio holdings cannot be empty",
 		}));
@@ -222,15 +222,15 @@ describe("getWeights tests", () => {
 
 describe("getPortfolioReturns tests", () => {
 	test("successfully obtain porfolio returns from portfolio1", () => {
-		const result = portfolio1.getPortfolioReturns(currentprices1);
+		const result = portfolio1.getPortfolioReturns(currentPrices1);
 		expect(result.ok).toBe(true);
 		if (result.ok) {
-			expect(result.value["dollarReturn"]).toBeCloseTo(6500 - 5000);
-			expect(result.value["percentReturn"]).toBeCloseTo((6500 - 5000) / 5000);
+			expect(result.value.dollarReturn).toBeCloseTo(6500 - 5000);
+			expect(result.value.percentReturn).toBeCloseTo((6500 - 5000) / 5000);
 		}
 	});
 	test("error occurs when portfolio is empty", () =>
-		expect(emptyportfolio.getPortfolioReturns(currentprices1)).toEqual({
+		expect(emptyPortfolio.getPortfolioReturns(currentPrices1)).toEqual({
 			ok: false,
 			error: "portfolio holdings cannot be empty",
 		}));
@@ -241,29 +241,29 @@ describe("getPortfolioReturns tests", () => {
 		}));
 });
 
-// STORY 7 TESTS
+// Per-holding returns
 
 describe("getPerHoldingReturns tests", () => {
 	test("successfully obtain per-holding returns from portfolio1", () => {
-		const result = portfolio1.getPerHoldingReturns(currentprices1);
+		const result = portfolio1.getPerHoldingReturns(currentPrices1);
 		expect(result.ok).toBe(true);
 		if (result.ok) {
-			expect(result.value["NVDA"].dollarReturn).toBeCloseTo(500);
-			expect(result.value["NVDA"].percentReturn).toBeCloseTo(0.25);
-			expect(result.value["MSFT"].dollarReturn).toBeCloseTo(1000);
-			expect(result.value["MSFT"].percentReturn).toBeCloseTo(1 / 3);
+			expect(result.value.NVDA.dollarReturn).toBeCloseTo(500);
+			expect(result.value.NVDA.percentReturn).toBeCloseTo(0.25);
+			expect(result.value.MSFT.dollarReturn).toBeCloseTo(1000);
+			expect(result.value.MSFT.percentReturn).toBeCloseTo(1 / 3);
 		}
 	});
-	test("successfully obtain per-holding returns matching Story 7", () => {
+	test("successfully obtain per-holding returns for two holdings", () => {
 		const result = portfolio1.getPerHoldingReturns({ NVDA: 250, MSFT: 360 });
 		expect(result.ok).toBe(true);
 		if (result.ok) {
-			expect(result.value["NVDA"]).toEqual({ dollarReturn: 500, percentReturn: 0.25 });
-			expect(result.value["MSFT"]).toEqual({ dollarReturn: 600, percentReturn: 0.2 });
+			expect(result.value.NVDA).toEqual({ dollarReturn: 500, percentReturn: 0.25 });
+			expect(result.value.MSFT).toEqual({ dollarReturn: 600, percentReturn: 0.2 });
 		}
 	});
 	test("error occurs when portfolio is empty", () =>
-		expect(emptyportfolio.getPerHoldingReturns(currentprices1)).toEqual({
+		expect(emptyPortfolio.getPerHoldingReturns(currentPrices1)).toEqual({
 			ok: false,
 			error: "portfolio holdings cannot be empty",
 		}));
@@ -274,11 +274,11 @@ describe("getPerHoldingReturns tests", () => {
 		}));
 });
 
-// STORY 8 TESTS
+// Transaction history
 
 describe("transaction history tests", () => {
 	test("buy then sell records entries in order", () => {
-		const bought = emptyportfolio.buyShares("NVDA", 10, 200);
+		const bought = emptyPortfolio.buyShares("NVDA", 10, 200);
 		expect(bought.ok).toBe(true);
 		if (bought.ok) {
 			const sold = bought.value.sellShares("NVDA", 4);
@@ -292,11 +292,11 @@ describe("transaction history tests", () => {
 		}
 	});
 	test("empty portfolio has no transactions", () => {
-		expect(emptyportfolio.transactions).toEqual([]);
+		expect(emptyPortfolio.transactions).toEqual([]);
 	});
 	test("failed buy records no transaction", () => {
-		const result = emptyportfolio.buyShares("NVDA", -5, 200);
+		const result = emptyPortfolio.buyShares("NVDA", -5, 200);
 		expect(result).toEqual({ ok: false, error: "number of shares cannot be zero or negative" });
-		expect(emptyportfolio.transactions).toEqual([]);
+		expect(emptyPortfolio.transactions).toEqual([]);
 	});
 });

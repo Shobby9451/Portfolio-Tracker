@@ -4,7 +4,7 @@ import { AppService, saveService } from "./service";
 
 /**
  * The route table mapping routes to handlers. Routes are tried in order
- * and the first match is used. Add a row for each of your endpoints.
+ * and the first match is used.
  */
 export const routes: Route<AppService>[] = [
 	{ method: "POST", pattern: "/portfolios", handler: createPortfolio },
@@ -15,17 +15,15 @@ export const routes: Route<AppService>[] = [
 	{ method: "GET", pattern: "/weights", handler: getWeights },
 	{ method: "GET", pattern: "/returns", handler: getPortfolioReturns },
 	{ method: "GET", pattern: "/returns/per-holding", handler: getPerHoldingReturns },
-	{ method: "GET", pattern: "/transactions", handler: getTransactions }
+	{ method: "GET", pattern: "/transactions", handler: getTransactions },
 ];
 
 /**
- * Creates a portfolio (for implementation purposes, only one portfolio can be created for now)
- * Later iterations may allow for multi-portfolio functionality
+ * Creates the portfolio. Only one portfolio is supported for now.
  *
  * @param request the http request
  * @param service the service that contains the portfolios
- * @returns an httpresponse with 409 meaning a portfolio already eixsts, 500 for save errors
- * and 201 for a successfully created new portfolio
+ * @returns 409 if a portfolio already exists, 500 for save errors, 201 on success
  */
 export async function createPortfolio(_request: HttpRequest, service: AppService): Promise<HttpResponse> {
 	if (service.portfolios.length > 0) {
