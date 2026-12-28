@@ -1,5 +1,5 @@
 import { access } from "node:fs/promises";
-import { context } from "esbuild";
+import { type BuildOptions, build, context } from "esbuild";
 import { startServer } from "./server/framework/server";
 import { routes } from "./server/routes";
 import { startService } from "./server/service";
@@ -33,25 +33,32 @@ async function fileExists(path: string): Promise<boolean> {
 	}
 }
 
+const BROWSER_BUNDLE: BuildOptions = {
+	entryPoints: [BROWSER_ENTRY],
+	bundle: true,
+	outfile: "public/app.js",
+	format: "iife",
+	target: "es2022",
+	logLevel: "warning",
+};
+
 /**
- * Bundles the frontend into public/app.js and keeps rebuilding it as source
- * files change. Doesn't do anything until there is a frontend.
+ * Bundles the frontend into public/app.js. In development, rebuilds on change.
+ * In production, expects `pnpm run build:client` during deploy (builds once if missing).
  *
- * @returns true when a bundler was started, false when BROWSER_ENTRY is absent
+ * @returns true when the bundle exists or a dev watcher was started
  */
 async function bundleFrontend(): Promise<boolean> {
 	if (!(await fileExists(BROWSER_ENTRY))) {
 		return false;
 	}
-	const bundler = await context({
-		entryPoints: [BROWSER_ENTRY],
-		bundle: true,
-		outfile: "public/app.js",
-		sourcemap: true,
-		format: "iife",
-		target: "es2022",
-		logLevel: "warning",
-	});
+	if (process.env.NODE_ENV === "production") {
+		if (!(await fileExists("public/app.js"))) {
+			await build({ ...BROWSER_BUNDLE, sourcemap: false });
+		}
+		return true;
+	}
+	const bundler = await context({ ...BROWSER_BUNDLE, sourcemap: true });
 	await bundler.watch();
 	return true;
 }

@@ -63,6 +63,26 @@ Useful commands:
 
 Saved data lives in `data/portfolios.json`. That file is local runtime state and is not meant to be committed.
 
+## Deploy on Render
+
+[Render](https://render.com) runs this app on a public URL so you do not need your laptop online for a demo.
+
+1. Push the repo to GitHub (if it is not there already).
+2. In Render: **New** → **Web Service** → connect the repo (or **Blueprint** and point at `render.yaml` in the repo root).
+3. Confirm settings (or use the blueprint defaults):
+   - **Build command:** `pnpm install --frozen-lockfile && pnpm run build:client && pnpm run build`
+   - **Start command:** `pnpm start`
+   - **Environment:** `NODE_ENV=production` (Render sets `PORT` automatically.)
+4. Deploy. Open the `https://….onrender.com` URL when the service is live.
+
+**Notes for demos**
+
+- On the **free** plan the service may **sleep** after idle time; the first visit can take ~30 seconds to wake up.
+- Portfolio data is stored on the instance disk (`data/portfolios.json`). Redeploys or disk resets can clear it—fine for a sample portfolio, not for long-term storage.
+- Live quote requests go from Render to Yahoo’s public chart API; if quotes fail, try again later (see `GET /prices` in [API.md](API.md)).
+
+After deploy, add your live URL next to the YouTube demo link at the top of this README.
+
 ## Project layout
 
 ```

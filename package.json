@@ -4,8 +4,12 @@
   "description": "Beginner-friendly stock portfolio tracker with holdings, returns, weights, and transaction history.",
   "license": "UNLICENSED",
   "private": true,
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "tsc",
+    "build:client": "esbuild src/browser.ts --bundle --outfile=public/app.js --format=iife --target=es2022 --log-level=warning",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:cover": "vitest run --coverage",
