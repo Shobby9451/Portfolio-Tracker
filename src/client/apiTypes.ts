@@ -1,0 +1,27 @@
+export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
+
+export type Currency = "CAD" | "USD";
+
+export type HoldingData = {
+	symbol: string;
+	shares: number;
+	avgCostPerShare: number;
+	currency: Currency;
+};
+
+export type TransactionData = {
+	type: "buy" | "sell";
+	symbol: string;
+	shares: number;
+	price?: number;
+	currency?: Currency;
+};
+
+export type Prices = Record<string, number>;
+
+export type HoldingReturn = {
+	dollarReturn: number;
+	percentReturn: number;
+};
+
+export type HoldingReturnWithCurrency = HoldingReturn & { currency: Currency };

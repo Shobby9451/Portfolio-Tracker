@@ -1,5 +1,6 @@
 import type { Result } from "../result";
-import type { FetchLike, HoldingData, Prices, TransactionData } from "./api";
+import type { Currency, FetchLike, HoldingData, Prices, TransactionData } from "./api";
+import { getUsdCadRate } from "./api";
 import {
 	type DashboardMetrics,
 	type PortfolioElements,
@@ -43,6 +44,19 @@ export class PortfolioPage implements MutationHost {
 	public async start(): Promise<void> {
 		this.bindEvents();
 		await this.refreshAll();
+		await this.tryPrefillFxRate();
+	}
+
+	public readFxRate(): number | undefined {
+		const raw = this.el.fxRateInput.value.trim();
+		if (raw === "") {
+			return undefined;
+		}
+		const rate = Number(raw);
+		if (Number.isFinite(rate) === false || rate <= 0) {
+			return undefined;
+		}
+		return rate;
 	}
 
 	public setHoldings(holdings: HoldingData[]): void {
@@ -160,11 +174,17 @@ export class PortfolioPage implements MutationHost {
 		this.el.createButton.addEventListener("click", () => void createPortfolioAction(this));
 		this.el.buyForm.addEventListener("submit", (event) => {
 			event.preventDefault();
+			const currency = this.el.buyCurrency.value;
+			if (currency !== "CAD" && currency !== "USD") {
+				this.showMessage('Currency must be "CAD" or "USD".');
+				return;
+			}
 			void buyAction(
 				this,
 				this.el.buySymbol.value.trim(),
 				Number(this.el.buySharesInput.value),
 				Number(this.el.buyPriceInput.value),
+				currency as Currency,
 			);
 		});
 		this.el.sellForm.addEventListener("submit", (event) => {
@@ -232,7 +252,7 @@ export class PortfolioPage implements MutationHost {
 			return;
 		}
 		this.el.detailSymbol.textContent = holding.symbol;
-		this.el.detailSubtitle.textContent = `${holding.shares} shares at ${money(holding.avgCostPerShare)} average cost`;
+		this.el.detailSubtitle.textContent = `${holding.shares} shares at ${money(holding.avgCostPerShare)} ${holding.currency} average cost`;
 		const metrics = buildHoldingMetricsMap(this.holdings, this.metrics)[holding.symbol];
 		this.el.detailStats.innerHTML = holdingDetailStatsHtml(holding, metrics);
 		const txHtml = transactionsForSymbolHtml(this.transactions, holding.symbol);
@@ -252,6 +272,16 @@ export class PortfolioPage implements MutationHost {
 		await refreshHoldings(this);
 		await refreshTransactions(this);
 		this.renderOverview();
+	}
+
+	private async tryPrefillFxRate(): Promise<void> {
+		if (this.el.fxRateInput.value.trim() !== "") {
+			return;
+		}
+		const rate = await getUsdCadRate(this.fetchLike);
+		if (rate.ok === true) {
+			this.el.fxRateInput.value = String(rate.value);
+		}
 	}
 }
 
