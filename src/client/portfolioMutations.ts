@@ -1,5 +1,6 @@
 import type { Result } from "../result";
 import {
+	type Account,
 	buyShares,
 	type Currency,
 	createPortfolio,
@@ -29,10 +30,11 @@ export type MutationHost = {
 	transactions: TransactionData[];
 	metrics: DashboardMetrics;
 	selectedSymbol: string | null;
+	selectedAccount: Account | null;
 	setHoldings(holdings: HoldingData[]): void;
 	setTransactions(transactions: TransactionData[]): void;
 	setMetrics(metrics: DashboardMetrics): void;
-	setSelectedSymbol(symbol: string | null): void;
+	setSelectedHolding(symbol: string | null, account: Account | null): void;
 	showMessage(text: string): void;
 	clearMessage(): void;
 	setPortfolioSectionsVisible(visible: boolean): void;
@@ -42,6 +44,7 @@ export type MutationHost = {
 	overviewPriceInput(symbol: string): HTMLInputElement | null;
 	readPrices(): Result<Prices, string>;
 	readFxRate(): number | undefined;
+	readAccountFilter(): Account | undefined;
 };
 
 export async function refreshHoldings(host: MutationHost): Promise<void> {
@@ -87,7 +90,7 @@ export async function afterPortfolioMutation(host: MutationHost): Promise<void> 
 		host.renderOverview();
 		return;
 	}
-	await loadDashboard(host, prices.value, false, host.readFxRate());
+	await loadDashboard(host, prices.value, false, host.readFxRate(), host.readAccountFilter());
 }
 
 export async function createPortfolioAction(host: MutationHost): Promise<void> {
@@ -109,12 +112,13 @@ export async function buyAction(
 	shares: number,
 	price: number,
 	currency: Currency,
+	account: Account,
 ): Promise<void> {
 	if (symbol === "" || Number.isNaN(shares) || Number.isNaN(price)) {
 		host.showMessage("Enter a valid symbol, shares, and price.");
 		return;
 	}
-	const result = await buyShares(host.fetchLike, symbol, shares, price, currency);
+	const result = await buyShares(host.fetchLike, symbol, shares, price, currency, account);
 	if (result.ok === false) {
 		host.showMessage(result.error);
 		return;
@@ -124,20 +128,22 @@ export async function buyAction(
 	await afterPortfolioMutation(host);
 }
 
-export async function sellAction(host: MutationHost, symbol: string, shares: number): Promise<void> {
+export async function sellAction(host: MutationHost, symbol: string, shares: number, account: Account): Promise<void> {
 	if (symbol === "" || Number.isNaN(shares)) {
 		host.showMessage("Enter a valid symbol and shares.");
 		return;
 	}
-	const result = await sellShares(host.fetchLike, symbol, shares);
+	const result = await sellShares(host.fetchLike, symbol, shares, account);
 	if (result.ok === false) {
 		host.showMessage(result.error);
 		return;
 	}
 	host.clearMessage();
 	host.el.sellForm.reset();
-	if (host.selectedSymbol?.toLowerCase() === symbol.toLowerCase()) {
-		const stillHeld = result.value.some((h) => h.symbol.toLowerCase() === symbol.toLowerCase());
+	if (host.selectedSymbol?.toLowerCase() === symbol.toLowerCase() && host.selectedAccount === account) {
+		const stillHeld = result.value.some(
+			(h) => h.symbol.toLowerCase() === symbol.toLowerCase() && h.account === account,
+		);
 		if (!stillHeld) {
 			host.closeHoldingDetail();
 		}
@@ -211,7 +217,7 @@ export async function refreshValuesAction(host: MutationHost): Promise<void> {
 		host.showMessage(prices.error);
 		return;
 	}
-	if (await loadDashboard(host, prices.value, true, host.readFxRate())) {
+	if (await loadDashboard(host, prices.value, true, host.readFxRate(), host.readAccountFilter())) {
 		host.clearMessage();
 	}
 }
@@ -221,9 +227,10 @@ export async function loadDashboard(
 	prices: Prices,
 	showErrors: boolean,
 	fxRate?: number,
+	account?: Account,
 ): Promise<boolean> {
 	host.metrics.prices = prices;
-	const loaded = await fetchDashboardFromApi(host.fetchLike, prices, fxRate);
+	const loaded = await fetchDashboardFromApi(host.fetchLike, prices, fxRate, account);
 	if (loaded.ok === false) {
 		if (showErrors) {
 			host.showMessage(loaded.error);

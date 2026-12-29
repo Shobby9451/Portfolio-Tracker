@@ -428,6 +428,35 @@ input:focus {
 	box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
+.account-filter-field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	min-width: 10rem;
+}
+
+.holdings-account-group {
+	list-style: none;
+	margin: 0 0 1.25rem;
+	padding: 0;
+}
+
+.holdings-account-title {
+	margin: 0 0 0.5rem;
+	font-size: 0.95rem;
+}
+
+.holdings-account-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.holdings-account-subtotal {
+	margin: 0.5rem 0 0;
+	font-size: 0.9rem;
+}
+
 .fx-rate-field {
 	display: block;
 	max-width: 280px;

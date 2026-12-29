@@ -16,6 +16,15 @@
 			<p class="subtitle">Track holdings, returns, and allocation in one place.</p>
 		</div>
 		<div class="header-actions">
+			<label class="field account-filter-field">
+				<span class="field-label">Dashboard</span>
+				<select id="account-filter" aria-label="Account filter for totals">
+					<option value="" selected>All accounts</option>
+					<option value="TFSA">TFSA</option>
+					<option value="FHSA">FHSA</option>
+					<option value="NON_REGISTERED">Non-registered</option>
+				</select>
+			</label>
 			<button type="button" id="fetch-live-prices" class="btn btn-primary">Fetch live prices</button>
 			<button type="button" id="refresh-values" class="btn btn-secondary">Refresh values</button>
 		</div>
@@ -120,6 +129,14 @@
 								<option value="USD">USD</option>
 							</select>
 						</label>
+						<label class="field">
+							<span class="field-label">Account</span>
+							<select id="buy-account" aria-label="Purchase account">
+								<option value="NON_REGISTERED" selected>Non-registered</option>
+								<option value="TFSA">TFSA</option>
+								<option value="FHSA">FHSA</option>
+							</select>
+						</label>
 						<button type="submit" class="btn btn-primary">Buy shares</button>
 					</form>
 				</div>
@@ -133,6 +150,14 @@
 						<label class="field">
 							<span class="field-label">Shares</span>
 							<input type="number" id="sell-shares" min="0" step="any" required>
+						</label>
+						<label class="field">
+							<span class="field-label">Account</span>
+							<select id="sell-account" aria-label="Sell from account">
+								<option value="NON_REGISTERED" selected>Non-registered</option>
+								<option value="TFSA">TFSA</option>
+								<option value="FHSA">FHSA</option>
+							</select>
 						</label>
 						<button type="submit" class="btn btn-primary">Sell shares</button>
 					</form>

@@ -12,125 +12,80 @@ Creates the portfolio. The portfolio starts empty.
 
 ### POST /buy
 
-Buys shares, adding to an existing holding or creating a new one. Buying
-more of a held symbol updates its average cost to the weighted average of
-the old and new shares. The purchase currency is stored on the holding and
-must match on later buys of the same symbol.
+Buys shares in a specific account. Holdings are keyed by **symbol + account**; the same symbol may appear in multiple accounts. Buying more of the same symbol **in the same account** updates average cost (weighted average). Currency must match the existing holding in that account.
 
-* Parameters: `symbol` (body), the symbol to buy; `shares` (body), the number of shares, must be greater than zero; `price` (body), the price per share in the purchase currency, must be greater than zero; `currency` (body), `"CAD"` or `"USD"`.
-* Success: `200` with `{ holdings: { symbol: string, shares: number, avgCostPerShare: number, currency: "CAD" | "USD" }[] }`, the updated holdings.
+* Parameters: `symbol`, `shares`, `price`, `currency` (`"CAD"` | `"USD"`), and `account` (`"TFSA"` | `"FHSA"` | `"NON_REGISTERED"`) in the body.
+* Success: `200` with `{ holdings: { symbol, shares, avgCostPerShare, currency, account }[] }`.
 * Errors:
-    * `404` `{ error: "no portfolio" }` when no portfolio exists yet.
-    * `400` with an `{ error }` body when the request body is malformed (not an object, or a field has the wrong type).
-    * `400` `{ error: 'currency is required and must be "CAD" or "USD"' }` when `currency` is missing.
-    * `400` `{ error: 'currency must be "CAD" or "USD"' }` when `currency` is invalid.
-    * `400` `{ error: "cannot buy shares in a different currency than the existing holding" }` when the symbol is already held in another currency.
-    * `400` `{ error: "symbol cannot be empty" }` when the symbol is empty.
-    * `400` `{ error: "number of shares cannot be zero or negative" }` when shares are zero or negative.
-    * `400` `{ error: "price cannot be zero or negative" }` when the price is zero or negative.
-    * `500` with an `{ error }` body when the save fails.
+    * `404` `{ error: "no portfolio" }`.
+    * `400` when the body is malformed, `currency` or `account` is missing/invalid, or business rules fail (empty symbol, non-positive shares/price, currency mismatch on an existing holding).
+    * `500` on save failure.
 
 ### POST /sell
 
-Sells shares of a held symbol. Selling all shares of a symbol removes that
-holding; a partial sale keeps the same average cost. No price is sent: a
-sale does not change average cost.
+Sells shares from the named account only.
 
-* Parameters: `symbol` (body), the symbol to sell; `shares` (body), the number of shares to sell.
-* Success: `200` with `{ holdings: { symbol: string, shares: number, avgCostPerShare: number, currency: "CAD" | "USD" }[] }`, the updated holdings.
+* Parameters: `symbol`, `shares`, and `account` (`"TFSA"` | `"FHSA"` | `"NON_REGISTERED"`) in the body.
+* Success: `200` with updated `holdings` (each item includes `account`).
 * Errors:
-    * `404` `{ error: "no portfolio" }` when no portfolio exists yet.
-    * `400` with an `{ error }` body when the request body is malformed.
-    * `400` `{ error: "cannot sell zero or negative shares" }` when shares are zero or negative.
-    * `400` `{ error: "cannot sell shares from a security you do not own" }` when the symbol is not held.
-    * `400` `{ error: "cannot sell more shares than you own" }` when shares exceed the holding.
-    * `500` with an `{ error }` body when the save fails.
+    * `404` `{ error: "no portfolio" }`.
+    * `400` when `account` is missing/invalid, shares are invalid, the symbol is not held in that account (error names the account where the symbol is held, if anywhere), or shares exceed the position.
+    * `500` on save failure.
 
 ### GET /holdings
 
-Returns all holdings in the portfolio.
+Returns holdings, each with `account`.
 
-* Parameters: none.
-* Success: `200` with `{ holdings: { symbol: string, shares: number, avgCostPerShare: number, currency: "CAD" | "USD" }[] }`. An empty portfolio returns `{ holdings: [] }`.
-* Errors:
-    * `404` `{ error: "no portfolio" }` when no portfolio exists yet.
+* Parameters: optional `account` query filter (`"TFSA"` | `"FHSA"` | `"NON_REGISTERED"`); invalid values return `400`.
+* Success: `200` with `{ holdings: [...] }`.
 
 ### GET /holdings?symbol=<symbol>
 
-Returns one holding.
+Returns one holding. If the symbol appears in more than one account, include `account` in the query (same values as above). Without `account` when multiple matches exist: `400` `{ error: "multiple holdings for <symbol>; specify account query parameter" }`.
 
-* Parameters: `symbol` (query), the symbol to look up.
-* Success: `200` with `{ symbol: string, shares: number, avgCostPerShare: number, currency: "CAD" | "USD" }`.
-* Errors:
-    * `404` `{ error: "no portfolio" }` when no portfolio exists yet.
-    * `404` `{ error: "<symbol> does not exist in your portfolio" }` when the symbol is not held.
+* Success: `200` with `{ symbol, shares, avgCostPerShare, currency, account }`.
+* Errors: `404` when not found.
 
 ### GET /value
 
-Returns the total current value of the portfolio in **CAD**. USD holdings are converted using `fxRate`.
+Total portfolio value in **CAD** (USD converted via `fxRate`). Optional `account` limits the calculation to one account.
 
-* Parameters: one query parameter per held symbol, named by the symbol, whose value is its current price in the holding's currency, e.g. `GET /value?NVDA=250&MSFT=400`. Optional `fxRate` (query), CAD per 1 USD (e.g. `1.36`). Required when any holding is USD; must be a positive number.
-* Success: `200` with `{ totalValue: number }` (CAD).
-* Errors:
-    * `404` `{ error: "no portfolio" }` when no portfolio exists yet.
-    * `400` `{ error: "price for <symbol> must be a number" }` when a price query value is not numeric.
-    * `400` `{ error: "missing current price for <symbol>" }` when a held symbol has no price query parameter.
-    * `400` `{ error: "fxRate query parameter is required when the portfolio holds USD securities" }` when a USD holding exists and `fxRate` is omitted.
-    * `400` `{ error: "fxRate must be a positive number" }` when `fxRate` is not positive.
-    * `400` `{ error: "portfolio holdings cannot be empty" }` when the portfolio has no holdings.
+* Parameters: per-symbol price query params; optional `fxRate` (CAD per 1 USD, required when any included holding is USD); optional `account` (reserved key, same values as above).
+* Success: `200` with `{ totalValue: number }`.
+* Errors: `400` for price/`fxRate`/empty-scope problems; `404` without a portfolio.
 
 ### GET /weights
 
-Returns the weight of each holding in the portfolio: each holding's current
-value in **CAD** divided by the total CAD value. Weights sum to 1. USD holdings use `fxRate` as for `/value`.
+Weights by position in **CAD**. Keys are `SYMBOL@ACCOUNT` (e.g. `NVDA@TFSA`). Optional `account` and `fxRate` as for `/value`.
 
-* Parameters: symbol price query parameters as for `/value`, and optional `fxRate` with the same rules.
 * Success: `200` with `{ weights: Record<string, number> }`.
-* Errors: same price and `fxRate` errors as `/value`, plus empty-portfolio errors.
 
 ### GET /returns
 
-Returns the dollar and percentage return of the portfolio versus its total cost, both in **CAD**. USD cost and value use `fxRate` as for `/value`.
+Portfolio return in **CAD** for the selected scope. Optional `account` and `fxRate` as for `/value`.
 
-* Parameters: symbol price query parameters as for `/value`, and optional `fxRate` with the same rules.
-* Success: `200` with `{ dollarReturn: number, percentReturn: number }` (dollar amount in CAD).
-* Errors: same price and `fxRate` errors as `/value`, plus empty-portfolio errors.
+* Success: `200` with `{ dollarReturn, percentReturn }`.
 
 ### GET /returns/per-holding
 
-Returns the dollar and percentage return of each holding versus its own cost, in each holding's **own currency** (not converted).
+Per-position returns in each holding's **own currency** (not converted). Not filtered by `account`; returns every symbol+account pair.
 
-* Parameters: one query parameter per held symbol, named by the symbol, whose value is its current price, e.g. `GET /returns/per-holding?NVDA=250&MSFT=360`. `fxRate` is not used for per-holding math (only accepted and ignored if present).
-* Success: `200` with `Record<string, { dollarReturn: number, percentReturn: number, currency: "CAD" | "USD" }>`, keyed by symbol.
-* Errors:
-    * `404` `{ error: "no portfolio" }` when no portfolio exists yet.
-    * `400` `{ error: "price for <symbol> must be a number" }` when a price query value is not numeric.
-    * `400` `{ error: "Missing price for holding <symbol>" }` when a held symbol has no price query parameter.
-    * `400` `{ error: "portfolio holdings cannot be empty" }` when the portfolio has no holdings.
+* Parameters: per-symbol prices only (`fxRate` and `account` are ignored if present).
+* Success: `200` with a JSON **array** of `{ symbol, account, currency, dollarReturn, percentReturn }`.
 
 ### GET /transactions
 
-Returns the history of buys and sells in the order they occurred. Only valid transactions are recorded.
+Transaction history in order. Every entry includes `account`. Buys include `price` and `currency`; sells omit `price` and `currency`.
 
-* Parameters: none.
-* Success: `200` with `{ type: "buy" | "sell", symbol: string, shares: number, price?: number, currency?: "CAD" | "USD" }[]`. Buys include `price` and `currency`; sells include neither `price` nor `currency`. An empty portfolio returns `[]`.
-* Errors:
-    * `404` `{ error: "no portfolio" }` when no portfolio exists yet.
+* Success: `200` with an array of transaction objects.
 
 ### GET /prices
 
-Fetches delayed market quotes for a comma-separated list of tickers.
+Fetches delayed market quotes for comma-separated tickers (`symbols=NVDA,MSFT` or `USDCAD=X`).
 
-* Parameters: `symbols` (query), for example `symbols=NVDA,MSFT` or `symbols=USDCAD=X` for the USD/CAD rate.
-* Success: `200` with `{ prices: Record<string, number> }`. Keys are uppercase symbols; values are latest prices from the quote provider.
-* Errors:
-    * `400` when `symbols` is missing or empty.
-    * `502` with an `{ error }` body when a quote cannot be fetched or validated (no price is treated as zero).
-
-Manual price entry in the UI still works if live quotes fail.
+* Success: `200` with `{ prices: Record<string, number> }`.
+* Errors: `400` when `symbols` is missing; `502` when a quote fails.
 
 ### Unknown routes
 
-A method and path combination with no matching route returns `404` with
-`{ error: "no route matches METHOD /path" }`, e.g.
-`{ error: "no route matches GET /nope" }`.
+`404` with `{ error: "no route matches METHOD /path" }`.

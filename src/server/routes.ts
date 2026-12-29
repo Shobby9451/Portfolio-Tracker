@@ -1,4 +1,4 @@
-import { type Currency, type Holding, Portfolio, parseCurrency } from "../portfolio";
+import { type Account, type Currency, type Holding, Portfolio, parseAccount, parseCurrency } from "../portfolio";
 import { fail, type HttpRequest, type HttpResponse, type Route, respond } from "./framework/router";
 import { fetchLivePrices } from "./prices";
 import { AppService, saveService } from "./service";
@@ -9,12 +9,14 @@ function holdingJson(holding: Holding): {
 	shares: number;
 	avgCostPerShare: number;
 	currency: Currency;
+	account: Account;
 } {
 	return {
 		symbol: holding.symbol,
 		shares: holding.shares,
 		avgCostPerShare: holding.avgCostPerShare,
 		currency: holding.currency,
+		account: holding.account,
 	};
 }
 
@@ -75,11 +77,12 @@ export async function buyShares(request: HttpRequest, service: AppService): Prom
 	if (typeof body !== "object" || body === null || Array.isArray(body)) {
 		return fail(400, "body must be an object with symbol, shares, and price");
 	}
-	const { symbol, shares, price, currency } = body as {
+	const { symbol, shares, price, currency, account } = body as {
 		symbol: unknown;
 		shares: unknown;
 		price: unknown;
 		currency: unknown;
+		account: unknown;
 	};
 	if (typeof symbol !== "string" || typeof shares !== "number" || typeof price !== "number") {
 		return fail(400, "body must have a string symbol and number shares and price");
@@ -91,7 +94,14 @@ export async function buyShares(request: HttpRequest, service: AppService): Prom
 	if (parsedCurrency.ok === false) {
 		return fail(400, parsedCurrency.error);
 	}
-	const result = portfolio.buyShares(symbol, shares, price, parsedCurrency.value);
+	if (account === undefined) {
+		return fail(400, 'account is required and must be "TFSA", "FHSA", or "NON_REGISTERED"');
+	}
+	const parsedAccount = parseAccount(account);
+	if (parsedAccount.ok === false) {
+		return fail(400, parsedAccount.error);
+	}
+	const result = portfolio.buyShares(symbol, shares, price, parsedCurrency.value, parsedAccount.value);
 	if (result.ok === false) {
 		// use buyShares error message
 		return fail(400, result.error);
@@ -126,11 +136,18 @@ export async function sellShares(request: HttpRequest, service: AppService): Pro
 	if (typeof body !== "object" || body === null || Array.isArray(body)) {
 		return fail(400, "body must be an object with symbol and shares");
 	}
-	const { symbol, shares } = body as { symbol: unknown; shares: unknown };
+	const { symbol, shares, account } = body as { symbol: unknown; shares: unknown; account: unknown };
 	if (typeof symbol !== "string" || typeof shares !== "number") {
 		return fail(400, "body must have a string symbol and number shares");
 	}
-	const result = portfolio.sellShares(symbol, shares);
+	if (account === undefined) {
+		return fail(400, 'account is required and must be "TFSA", "FHSA", or "NON_REGISTERED"');
+	}
+	const parsedAccount = parseAccount(account);
+	if (parsedAccount.ok === false) {
+		return fail(400, parsedAccount.error);
+	}
+	const result = portfolio.sellShares(symbol, shares, parsedAccount.value);
 	if (result.ok === false) {
 		return fail(400, result.error);
 	}
@@ -157,18 +174,44 @@ export function getHoldings(request: HttpRequest, service: AppService): HttpResp
 	if (portfolio === undefined) {
 		return fail(404, "no portfolio");
 	}
-	const symbol = request.query.symbol; // symbol such as "TSLA"
+	const accountFilter = request.query.account;
+	let parsedAccountFilter: Account | undefined;
+	if (accountFilter !== undefined) {
+		const parsed = parseAccount(accountFilter);
+		if (parsed.ok === false) {
+			return fail(400, parsed.error);
+		}
+		parsedAccountFilter = parsed.value;
+	}
+	const symbol = request.query.symbol;
 	if (symbol !== undefined) {
-		// found it!
-		const result = portfolio.findHolding(symbol);
-		if (result.ok === false) {
+		const accountParam = request.query.account;
+		if (accountParam !== undefined) {
+			const parsed = parseAccount(accountParam);
+			if (parsed.ok === false) {
+				return fail(400, parsed.error);
+			}
+			const result = portfolio.findHolding(symbol, parsed.value);
+			if (result.ok === false) {
+				return fail(404, symbol + " does not exist in your portfolio");
+			}
+			return respond(200, holdingJson(result.value));
+		}
+		const matches = portfolio.holdings.filter((h) => h.symbol === symbol);
+		if (matches.length === 0) {
 			return fail(404, symbol + " does not exist in your portfolio");
 		}
-		const h = result.value;
-		return respond(200, holdingJson(h));
+		if (matches.length > 1) {
+			return fail(400, "multiple holdings for " + symbol + "; specify account query parameter");
+		}
+		return respond(200, holdingJson(matches[0]));
 	}
+	const list =
+		parsedAccountFilter === undefined
+			? portfolio.holdings
+			: portfolio.holdings.filter((h) => h.account === parsedAccountFilter);
 	return respond(200, {
-		holdings: portfolio.holdings.map((h) => holdingJson(h)),
+		holdings: list.map((h) => holdingJson(h)),
 	});
 }
 
@@ -189,7 +232,7 @@ export function getTotalValue(request: HttpRequest, service: AppService): HttpRe
 	if (parsed.ok === false) {
 		return fail(400, parsed.error);
 	}
-	const result = portfolio.getTotalValue(parsed.value.prices, parsed.value.fxRate);
+	const result = portfolio.getTotalValue(parsed.value.prices, parsed.value.fxRate, parsed.value.account);
 	if (result.ok === false) {
 		return fail(400, result.error);
 	}
@@ -213,7 +256,7 @@ export function getWeights(request: HttpRequest, service: AppService): HttpRespo
 	if (parsed.ok === false) {
 		return fail(400, parsed.error);
 	}
-	const result = portfolio.getWeights(parsed.value.prices, parsed.value.fxRate);
+	const result = portfolio.getWeights(parsed.value.prices, parsed.value.fxRate, parsed.value.account);
 	if (result.ok === false) {
 		return fail(400, result.error);
 	}
@@ -237,7 +280,7 @@ export function getPortfolioReturns(request: HttpRequest, service: AppService): 
 	if (parsed.ok === false) {
 		return fail(400, parsed.error);
 	}
-	const result = portfolio.getPortfolioReturns(parsed.value.prices, parsed.value.fxRate);
+	const result = portfolio.getPortfolioReturns(parsed.value.prices, parsed.value.fxRate, parsed.value.account);
 	if (result.ok === false) {
 		return fail(400, result.error);
 	}

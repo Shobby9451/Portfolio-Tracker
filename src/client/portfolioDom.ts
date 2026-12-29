@@ -1,6 +1,6 @@
 import { requireElement } from "../dom";
 import type { Result } from "../result";
-import type { HoldingData, HoldingReturn, HoldingReturnWithCurrency, Prices, TransactionData } from "./api";
+import type { Account, HoldingData, HoldingReturn, PerHoldingReturnData, Prices, TransactionData } from "./api";
 import { type FetchLike, getPerHoldingReturns, getPortfolioReturns, getTotalValue, getWeights } from "./api";
 import {
 	allocationParts,
@@ -23,7 +23,7 @@ export type DashboardMetrics = {
 	totalValue?: number;
 	portfolioReturn?: HoldingReturn;
 	weights?: Record<string, number>;
-	perHolding?: Record<string, HoldingReturnWithCurrency>;
+	perHolding?: PerHoldingReturnData[];
 };
 
 export function clearComputedDashboard(metrics: DashboardMetrics): void {
@@ -37,16 +37,17 @@ export async function fetchDashboardFromApi(
 	fetchLike: FetchLike,
 	prices: Prices,
 	fxRate?: number,
+	account?: Account,
 ): Promise<Result<DashboardMetrics, string>> {
-	const value = await getTotalValue(fetchLike, prices, fxRate);
+	const value = await getTotalValue(fetchLike, prices, fxRate, account);
 	if (value.ok === false) {
 		return value;
 	}
-	const weights = await getWeights(fetchLike, prices, fxRate);
+	const weights = await getWeights(fetchLike, prices, fxRate, account);
 	if (weights.ok === false) {
 		return weights;
 	}
-	const portfolioReturn = await getPortfolioReturns(fetchLike, prices, fxRate);
+	const portfolioReturn = await getPortfolioReturns(fetchLike, prices, fxRate, account);
 	if (portfolioReturn.ok === false) {
 		return portfolioReturn;
 	}
@@ -89,7 +90,10 @@ export type PortfolioElements = {
 	buySharesInput: HTMLInputElement;
 	buyPriceInput: HTMLInputElement;
 	buyCurrency: HTMLSelectElement;
+	buyAccount: HTMLSelectElement;
 	sellForm: HTMLFormElement;
+	sellAccount: HTMLSelectElement;
+	accountFilter: HTMLSelectElement;
 	sellSymbol: HTMLInputElement;
 	sellSharesInput: HTMLInputElement;
 	pricesDiv: HTMLElement;
@@ -134,8 +138,10 @@ function queryTradeElements(
 	| "buySharesInput"
 	| "buyPriceInput"
 	| "buyCurrency"
+	| "buyAccount"
 	| "sellForm"
 	| "sellSymbol"
+	| "sellAccount"
 	| "sellSharesInput"
 	| "tabBuy"
 	| "tabSell"
@@ -148,8 +154,10 @@ function queryTradeElements(
 		buySharesInput: asInput(document, "buy-shares"),
 		buyPriceInput: asInput(document, "buy-price"),
 		buyCurrency: requireElement(document, "buy-currency") as HTMLSelectElement,
+		buyAccount: requireElement(document, "buy-account") as HTMLSelectElement,
 		sellForm: requireElement(document, "sell-form") as HTMLFormElement,
 		sellSymbol: asInput(document, "sell-symbol"),
+		sellAccount: requireElement(document, "sell-account") as HTMLSelectElement,
 		sellSharesInput: asInput(document, "sell-shares"),
 		tabBuy: asButton(document, "tab-buy"),
 		tabSell: asButton(document, "tab-sell"),
@@ -200,6 +208,7 @@ function queryOverviewElements(
 		fxRateInput: asInput(document, "fx-rate"),
 		fetchLiveButton: asButton(document, "fetch-live-prices"),
 		refreshButton: asButton(document, "refresh-values"),
+		accountFilter: requireElement(document, "account-filter") as HTMLSelectElement,
 		heroTotalValue: requireElement(document, "hero-total-value"),
 		heroTotalReturn: requireElement(document, "hero-total-return"),
 		cardTotalValue: requireElement(document, "card-total-value"),
@@ -276,9 +285,10 @@ export function refreshPortfolioDom(
 	holdings: HoldingData[],
 	transactions: TransactionData[],
 	metrics: DashboardMetrics,
+	fxRate?: number,
 ): void {
 	const metricsMap: Record<string, HoldingMetrics> = buildHoldingMetricsMap(holdings, metrics);
-	el.holdingsList.innerHTML = holdingsListHtml(holdings, metricsMap);
+	el.holdingsList.innerHTML = holdingsListHtml(holdings, metricsMap, fxRate);
 	el.holdingsEmptyHint.hidden = holdings.length > 0;
 	refreshSummary(el, metrics);
 	refreshAllocation(el, metrics);

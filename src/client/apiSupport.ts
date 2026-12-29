@@ -1,10 +1,11 @@
 import type { Result } from "../result";
 import type {
+	Account,
 	Currency,
 	FetchLike,
 	HoldingData,
 	HoldingReturn,
-	HoldingReturnWithCurrency,
+	PerHoldingReturnData,
 	TransactionData,
 } from "./apiTypes";
 
@@ -35,6 +36,14 @@ function currencyField(fields: Record<string, unknown>, name: string): Result<Cu
 	const value = fields[name];
 	if (value !== "CAD" && value !== "USD") {
 		return { ok: false, error: "expected " + name + ' to be "CAD" or "USD"' };
+	}
+	return { ok: true, value: value };
+}
+
+function accountField(fields: Record<string, unknown>, name: string): Result<Account, string> {
+	const value = fields[name];
+	if (value !== "TFSA" && value !== "FHSA" && value !== "NON_REGISTERED") {
+		return { ok: false, error: "expected " + name + ' to be "TFSA", "FHSA", or "NON_REGISTERED"' };
 	}
 	return { ok: true, value: value };
 }
@@ -104,6 +113,8 @@ export function toHolding(value: unknown): Result<HoldingData, string> {
 	if (avgCostPerShare.ok === false) return avgCostPerShare;
 	const currency = currencyField(fields, "currency");
 	if (currency.ok === false) return currency;
+	const account = accountField(fields, "account");
+	if (account.ok === false) return account;
 	return {
 		ok: true,
 		value: {
@@ -111,15 +122,14 @@ export function toHolding(value: unknown): Result<HoldingData, string> {
 			shares: shares.value,
 			avgCostPerShare: avgCostPerShare.value,
 			currency: currency.value,
+			account: account.value,
 		},
 	};
 }
 
-export function toTransaction(value: unknown): Result<TransactionData, string> {
-	const fields = fieldsOf(value);
-	if (fields === undefined) {
-		return { ok: false, error: "expected a transaction object" };
-	}
+function transactionBase(
+	fields: Record<string, unknown>,
+): Result<{ type: "buy" | "sell"; symbol: string; shares: number; currency?: Currency; account: Account }, string> {
 	const type = stringField(fields, "type");
 	const symbol = stringField(fields, "symbol");
 	const shares = numberField(fields, "shares");
@@ -135,15 +145,27 @@ export function toTransaction(value: unknown): Result<TransactionData, string> {
 		if (parsed.ok === false) return parsed;
 		currency = parsed.value;
 	}
+	const account = accountField(fields, "account");
+	if (account.ok === false) return account;
+	return {
+		ok: true,
+		value: { type: type.value, symbol: symbol.value, shares: shares.value, currency, account: account.value },
+	};
+}
+
+export function toTransaction(value: unknown): Result<TransactionData, string> {
+	const fields = fieldsOf(value);
+	if (fields === undefined) {
+		return { ok: false, error: "expected a transaction object" };
+	}
+	const base = transactionBase(fields);
+	if (base.ok === false) return base;
 	if (fields.price === undefined) {
-		return { ok: true, value: { type: type.value, symbol: symbol.value, shares: shares.value, currency: currency } };
+		return { ok: true, value: base.value };
 	}
 	const price = numberField(fields, "price");
 	if (price.ok === false) return price;
-	return {
-		ok: true,
-		value: { type: type.value, symbol: symbol.value, shares: shares.value, price: price.value, currency: currency },
-	};
+	return { ok: true, value: { ...base.value, price: price.value } };
 }
 
 export function toNumberRecord(value: unknown): Result<Record<string, number>, string> {
@@ -173,7 +195,7 @@ function toHoldingReturn(value: unknown): Result<HoldingReturn, string> {
 	return { ok: true, value: { dollarReturn: dollarReturn.value, percentReturn: percentReturn.value } };
 }
 
-function toHoldingReturnWithCurrency(value: unknown): Result<HoldingReturnWithCurrency, string> {
+function toPerHoldingReturn(value: unknown): Result<PerHoldingReturnData, string> {
 	const base = toHoldingReturn(value);
 	if (base.ok === false) {
 		return base;
@@ -182,27 +204,20 @@ function toHoldingReturnWithCurrency(value: unknown): Result<HoldingReturnWithCu
 	if (fields === undefined) {
 		return { ok: false, error: "expected a holding return object" };
 	}
+	const symbol = stringField(fields, "symbol");
+	const account = accountField(fields, "account");
 	const currency = currencyField(fields, "currency");
-	if (currency.ok === false) {
-		return currency;
-	}
-	return { ok: true, value: { ...base.value, currency: currency.value } };
+	if (symbol.ok === false) return symbol;
+	if (account.ok === false) return account;
+	if (currency.ok === false) return currency;
+	return {
+		ok: true,
+		value: { ...base.value, symbol: symbol.value, account: account.value, currency: currency.value },
+	};
 }
 
-export function toHoldingReturns(value: unknown): Result<Record<string, HoldingReturnWithCurrency>, string> {
-	const fields = fieldsOf(value);
-	if (fields === undefined) {
-		return { ok: false, error: "expected an object" };
-	}
-	const record: Record<string, HoldingReturnWithCurrency> = {};
-	for (const [symbol, entry] of Object.entries(fields)) {
-		const checked = toHoldingReturnWithCurrency(entry);
-		if (checked.ok === false) {
-			return checked;
-		}
-		record[symbol] = checked.value;
-	}
-	return { ok: true, value: record };
+export function toPerHoldingReturnList(value: unknown): Result<PerHoldingReturnData[], string> {
+	return toList(value, toPerHoldingReturn);
 }
 
 export function toHoldingReturnBody(value: unknown): Result<HoldingReturn, string> {
