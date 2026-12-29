@@ -13,20 +13,7 @@
 	<header class="app-header card">
 		<div class="header-text">
 			<h1>Portfolio Tracker</h1>
-			<p class="subtitle">Track holdings, returns, and allocation in one place.</p>
-		</div>
-		<div class="header-actions">
-			<label class="field account-filter-field">
-				<span class="field-label">Dashboard</span>
-				<select id="account-filter" aria-label="Account filter for totals">
-					<option value="" selected>All accounts</option>
-					<option value="TFSA">TFSA</option>
-					<option value="FHSA">FHSA</option>
-					<option value="NON_REGISTERED">Non-registered</option>
-				</select>
-			</label>
-			<button type="button" id="fetch-live-prices" class="btn btn-primary">Fetch live prices</button>
-			<button type="button" id="refresh-values" class="btn btn-secondary">Refresh values</button>
+			<p class="subtitle">Holdings, returns, and allocation update as soon as you open the page.</p>
 		</div>
 	</header>
 
@@ -35,15 +22,27 @@
 	<main id="main-content">
 		<div id="overview">
 			<section id="onboarding" class="card onboarding">
-				<h2>Get started</h2>
-				<p class="muted">Create a portfolio, record buys and sells, then fetch live prices or enter prices manually to see value and returns.</p>
+				<h2>Welcome</h2>
+				<p class="muted">Create a portfolio to start tracking trades and performance.</p>
 				<button id="create-portfolio" type="button" class="btn btn-primary">Create portfolio</button>
 			</section>
+
+			<nav id="account-tabs" class="account-tabs" role="tablist" aria-label="Accounts" hidden>
+				<button type="button" class="account-tab is-active" role="tab" id="account-tab-all" data-account="" aria-selected="true" aria-controls="overview-panel">All accounts</button>
+				<button type="button" class="account-tab" role="tab" id="account-tab-tfsa" data-account="TFSA" aria-selected="false">TFSA</button>
+				<button type="button" class="account-tab" role="tab" id="account-tab-fhsa" data-account="FHSA" aria-selected="false">FHSA</button>
+				<button type="button" class="account-tab" role="tab" id="account-tab-non-reg" data-account="NON_REGISTERED" aria-selected="false">Non-registered</button>
+			</nav>
 
 			<section class="hero card" id="hero-summary" hidden>
 				<p class="hero-label">Total portfolio value (CAD)</p>
 				<p class="hero-value" id="hero-total-value">—</p>
-				<p class="hero-return" id="hero-total-return">Add prices to see returns</p>
+				<p class="hero-return" id="hero-total-return">—</p>
+				<p id="live-prices-note" class="live-prices-note muted" hidden>Live prices unavailable, showing manual prices</p>
+				<p class="fx-inline muted">
+					<label class="fx-inline-label" for="fx-rate">USD/CAD</label>
+					<input type="number" id="fx-rate" class="fx-inline-input" min="0" step="any" inputmode="decimal" placeholder="1.36" aria-label="USD to CAD exchange rate">
+				</p>
 			</section>
 
 			<div class="summary-grid" id="summary-cards" hidden>
@@ -62,13 +61,52 @@
 				</div>
 			</div>
 
+			<section class="card trade-card" id="trade-section" hidden>
+				<div class="trade-tabs" role="tablist" aria-label="Buy or sell">
+					<button type="button" class="trade-tab is-active" id="tab-buy" role="tab" aria-selected="true" aria-controls="trade-form">Buy</button>
+					<button type="button" class="trade-tab" id="tab-sell" role="tab" aria-selected="false" aria-controls="trade-form">Sell</button>
+				</div>
+				<form id="trade-form" class="trade-form">
+					<label class="field">
+						<span class="field-label">Symbol</span>
+						<input type="text" id="trade-symbol" autocomplete="off" required>
+					</label>
+					<label class="field">
+						<span class="field-label">Shares</span>
+						<input type="number" id="trade-shares" min="0" step="any" required>
+					</label>
+					<div id="trade-buy-fields" class="trade-buy-fields">
+						<label class="field">
+							<span class="field-label">Price per share</span>
+							<input type="number" id="trade-price" min="0" step="any">
+						</label>
+						<label class="field">
+							<span class="field-label">Currency</span>
+							<select id="trade-currency" aria-label="Purchase currency">
+								<option value="CAD" selected>CAD</option>
+								<option value="USD">USD</option>
+							</select>
+						</label>
+					</div>
+					<label class="field">
+						<span class="field-label">Account</span>
+						<select id="trade-account" aria-label="Account">
+							<option value="NON_REGISTERED">Non-registered</option>
+							<option value="TFSA">TFSA</option>
+							<option value="FHSA">FHSA</option>
+						</select>
+					</label>
+					<button type="submit" id="trade-submit" class="btn btn-primary">Buy shares</button>
+				</form>
+			</section>
+
 			<section class="card" id="holdings-section" hidden>
 				<div class="section-head">
 					<h2>Holdings</h2>
-					<p class="muted section-hint">Select a holding for details</p>
+					<p class="muted section-hint">Tap a row for details</p>
 				</div>
 				<ul id="holdings" class="holdings-list" role="list"></ul>
-				<p id="holdings-empty-hint" class="muted empty-inline" hidden>No holdings yet. Use Buy shares below.</p>
+				<p id="holdings-empty-hint" class="muted empty-inline" hidden>No holdings yet.</p>
 			</section>
 
 			<section class="card" id="allocation-section" hidden>
@@ -77,91 +115,13 @@
 					<div id="allocation-chart" class="allocation-chart" aria-hidden="true"></div>
 					<div id="allocation-legend" class="allocation-legend"></div>
 				</div>
-				<p id="allocation-empty" class="muted empty-inline">Refresh values after entering prices to see allocation.</p>
-			</section>
-
-			<section class="card lookup-card" id="lookup-section" hidden>
-				<h2>Look up a holding</h2>
-				<div class="lookup-row">
-					<label class="field">
-						<span class="field-label">Symbol</span>
-						<input type="text" id="lookup-symbol" autocomplete="off">
-					</label>
-					<button type="button" id="lookup-holding" class="btn btn-secondary">Look up</button>
-				</div>
-				<p id="lookup-result" class="lookup-result"></p>
+				<p id="allocation-empty" class="muted empty-inline">Enter prices to see allocation.</p>
 			</section>
 
 			<section class="card" id="prices-section" hidden>
-				<h2>Current prices</h2>
-				<p class="muted section-hint">Edit prices manually or use Fetch live prices in the header. USD holdings need a USD/CAD rate for portfolio totals.</p>
-				<label class="field fx-rate-field">
-					<span class="field-label">USD/CAD rate (CAD per 1 USD)</span>
-					<input type="number" id="fx-rate" min="0" step="any" inputmode="decimal" placeholder="e.g. 1.36" aria-label="USD to CAD exchange rate">
-				</label>
+				<h2>Manual prices</h2>
+				<p class="muted section-hint">Adjust any quote below; totals update automatically.</p>
 				<div id="prices" class="prices-grid"></div>
-			</section>
-
-			<section class="card trade-card" id="trade-section" hidden>
-				<div class="trade-tabs" role="tablist" aria-label="Buy or sell">
-					<button type="button" class="trade-tab is-active" id="tab-buy" role="tab" aria-selected="true" aria-controls="panel-buy">Buy</button>
-					<button type="button" class="trade-tab" id="tab-sell" role="tab" aria-selected="false" aria-controls="panel-sell">Sell</button>
-				</div>
-				<div id="panel-buy" class="trade-panel" role="tabpanel" aria-labelledby="tab-buy">
-					<h2 class="visually-hidden">Buy shares</h2>
-					<form id="buy-form" class="trade-form">
-						<label class="field">
-							<span class="field-label">Symbol</span>
-							<input type="text" id="buy-symbol" autocomplete="off" required>
-						</label>
-						<label class="field">
-							<span class="field-label">Shares</span>
-							<input type="number" id="buy-shares" min="0" step="any" required>
-						</label>
-						<label class="field">
-							<span class="field-label">Price per share</span>
-							<input type="number" id="buy-price" min="0" step="any" required>
-						</label>
-						<label class="field">
-							<span class="field-label">Currency</span>
-							<select id="buy-currency" aria-label="Purchase currency">
-								<option value="CAD" selected>CAD</option>
-								<option value="USD">USD</option>
-							</select>
-						</label>
-						<label class="field">
-							<span class="field-label">Account</span>
-							<select id="buy-account" aria-label="Purchase account">
-								<option value="NON_REGISTERED" selected>Non-registered</option>
-								<option value="TFSA">TFSA</option>
-								<option value="FHSA">FHSA</option>
-							</select>
-						</label>
-						<button type="submit" class="btn btn-primary">Buy shares</button>
-					</form>
-				</div>
-				<div id="panel-sell" class="trade-panel" hidden role="tabpanel" aria-labelledby="tab-sell">
-					<h2 class="visually-hidden">Sell shares</h2>
-					<form id="sell-form" class="trade-form">
-						<label class="field">
-							<span class="field-label">Symbol</span>
-							<input type="text" id="sell-symbol" autocomplete="off" required>
-						</label>
-						<label class="field">
-							<span class="field-label">Shares</span>
-							<input type="number" id="sell-shares" min="0" step="any" required>
-						</label>
-						<label class="field">
-							<span class="field-label">Account</span>
-							<select id="sell-account" aria-label="Sell from account">
-								<option value="NON_REGISTERED" selected>Non-registered</option>
-								<option value="TFSA">TFSA</option>
-								<option value="FHSA">FHSA</option>
-							</select>
-						</label>
-						<button type="submit" class="btn btn-primary">Sell shares</button>
-					</form>
-				</div>
 			</section>
 
 			<section class="card" id="performance-section" hidden>
@@ -175,7 +135,6 @@
 				<p id="transactions-empty" class="muted empty-inline" hidden>No transactions yet.</p>
 			</section>
 
-			<!-- Preserved for logic that reads summary text helpers -->
 			<p id="value" class="visually-hidden" hidden aria-hidden="true"></p>
 			<p id="weights" class="visually-hidden" hidden aria-hidden="true"></p>
 			<p id="returns" class="visually-hidden" hidden aria-hidden="true"></p>

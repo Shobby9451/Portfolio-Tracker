@@ -8,16 +8,13 @@ import {
 	refreshPortfolioDom,
 } from "./portfolioDom";
 import {
-	buyAction,
-	createPortfolioAction,
-	fetchLivePricesAction,
-	lookupAction,
 	type MutationHost,
+	recalculateDashboard,
+	refreshDashboardAfterDataChange,
 	refreshHoldings,
 	refreshTransactions,
-	refreshValuesAction,
-	sellAction,
 } from "./portfolioMutations";
+import { bindPortfolioPageEvents } from "./portfolioPageBind";
 import {
 	accountLabel,
 	buildHoldingMetricsMap,
@@ -27,6 +24,7 @@ import {
 	pricesHtml,
 	transactionsForSymbolHtml,
 } from "./view";
+import { parseAccountTabValue } from "./viewAccounts";
 
 export class PortfolioPage implements MutationHost {
 	public readonly fetchLike: FetchLike;
@@ -37,16 +35,23 @@ export class PortfolioPage implements MutationHost {
 	public selectedSymbol: string | null = null;
 	public selectedAccount: Account | null = null;
 	private detailPriceUnbind: (() => void) | null = null;
+	private tradeMode: "buy" | "sell" = "buy";
 
 	public constructor(document: Document, fetchLike: FetchLike) {
 		this.fetchLike = fetchLike;
 		this.el = queryPortfolioElements(document);
 	}
 
+	public getTradeMode(): "buy" | "sell" {
+		return this.tradeMode;
+	}
+
 	public async start(): Promise<void> {
-		this.bindEvents();
+		bindPortfolioPageEvents(this);
+		this.setTradeMode("buy");
 		await this.refreshAll();
 		await this.tryPrefillFxRate();
+		await refreshDashboardAfterDataChange(this);
 	}
 
 	public readFxRate(): number | undefined {
@@ -78,15 +83,14 @@ export class PortfolioPage implements MutationHost {
 		this.selectedAccount = account;
 	}
 
+	public setLivePricesNoteVisible(visible: boolean): void {
+		this.el.livePricesNote.hidden = !visible;
+	}
+
 	public readAccountFilter(): Account | undefined {
-		const raw = this.el.accountFilter.value;
-		if (raw === "") {
-			return undefined;
-		}
-		if (raw !== "TFSA" && raw !== "FHSA" && raw !== "NON_REGISTERED") {
-			return undefined;
-		}
-		return raw;
+		const active = this.el.accountTabs.querySelector(".account-tab.is-active");
+		const raw = active?.getAttribute("data-account") ?? "";
+		return parseAccountTabValue(raw);
 	}
 
 	public showMessage(text: string): void {
@@ -99,12 +103,12 @@ export class PortfolioPage implements MutationHost {
 
 	public setPortfolioSectionsVisible(visible: boolean): void {
 		this.el.onboarding.hidden = visible;
+		this.el.accountTabs.hidden = !visible;
 		for (const id of [
 			"hero-summary",
 			"summary-cards",
 			"holdings-section",
 			"allocation-section",
-			"lookup-section",
 			"prices-section",
 			"trade-section",
 			"performance-section",
@@ -118,7 +122,14 @@ export class PortfolioPage implements MutationHost {
 	}
 
 	public renderOverview(): void {
-		refreshPortfolioDom(this.el, this.holdings, this.transactions, this.metrics, this.readFxRate());
+		refreshPortfolioDom(
+			this.el,
+			this.holdings,
+			this.transactions,
+			this.metrics,
+			this.readFxRate(),
+			this.readAccountFilter(),
+		);
 		if (this.selectedSymbol !== null && this.selectedAccount !== null) {
 			this.renderHoldingDetail(this.selectedSymbol, this.selectedAccount);
 		}
@@ -185,56 +196,43 @@ export class PortfolioPage implements MutationHost {
 		this.el.detailPricesSlot.innerHTML = "";
 	}
 
-	private bindEvents(): void {
-		this.el.createButton.addEventListener("click", () => void createPortfolioAction(this));
-		this.el.buyForm.addEventListener("submit", (event) => {
-			event.preventDefault();
-			const currency = this.el.buyCurrency.value;
-			if (currency !== "CAD" && currency !== "USD") {
-				this.showMessage('Currency must be "CAD" or "USD".');
-				return;
-			}
-			const account = this.el.buyAccount.value;
-			if (account !== "TFSA" && account !== "FHSA" && account !== "NON_REGISTERED") {
-				this.showMessage('Account must be "TFSA", "FHSA", or "NON_REGISTERED".');
-				return;
-			}
-			void buyAction(
-				this,
-				this.el.buySymbol.value.trim(),
-				Number(this.el.buySharesInput.value),
-				Number(this.el.buyPriceInput.value),
-				currency as Currency,
-				account as Account,
-			);
-		});
-		this.el.sellForm.addEventListener("submit", (event) => {
-			event.preventDefault();
-			const account = this.el.sellAccount.value;
-			if (account !== "TFSA" && account !== "FHSA" && account !== "NON_REGISTERED") {
-				this.showMessage('Account must be "TFSA", "FHSA", or "NON_REGISTERED".');
-				return;
-			}
-			void sellAction(this, this.el.sellSymbol.value.trim(), Number(this.el.sellSharesInput.value), account as Account);
-		});
-		this.el.lookupButton.addEventListener("click", () => void lookupAction(this, this.el.lookupSymbol.value.trim()));
-		this.el.fetchLiveButton.addEventListener("click", () => void fetchLivePricesAction(this));
-		this.el.refreshButton.addEventListener("click", () => void refreshValuesAction(this));
-		this.el.accountFilter.addEventListener("change", () => void refreshValuesAction(this));
-		this.el.detailBack.addEventListener("click", () => this.closeHoldingDetail());
-		this.el.holdingsList.addEventListener("click", (event) => this.onHoldingsClick(event));
-		this.el.tabBuy.addEventListener("click", () => this.showTradeTab("buy"));
-		this.el.tabSell.addEventListener("click", () => this.showTradeTab("sell"));
+	public selectAccountTab(tab: HTMLButtonElement): void {
+		for (const button of this.el.accountTabs.querySelectorAll(".account-tab")) {
+			const el = button as HTMLButtonElement;
+			const selected = el === tab;
+			el.classList.toggle("is-active", selected);
+			el.setAttribute("aria-selected", String(selected));
+		}
 	}
 
-	private showTradeTab(tab: "buy" | "sell"): void {
-		const buyActive = tab === "buy";
+	public syncTradeAccountFromTab(): void {
+		const filter = this.readAccountFilter();
+		if (filter !== undefined) {
+			this.el.tradeAccount.value = filter;
+		}
+	}
+
+	public setTradeMode(mode: "buy" | "sell"): void {
+		this.tradeMode = mode;
+		const buyActive = mode === "buy";
 		this.el.tabBuy.classList.toggle("is-active", buyActive);
 		this.el.tabSell.classList.toggle("is-active", !buyActive);
 		this.el.tabBuy.setAttribute("aria-selected", String(buyActive));
 		this.el.tabSell.setAttribute("aria-selected", String(!buyActive));
-		this.el.panelBuy.hidden = !buyActive;
-		this.el.panelSell.hidden = buyActive;
+		this.el.tradeBuyFields.hidden = !buyActive;
+		this.el.tradePriceInput.required = buyActive;
+		this.el.tradeSubmit.textContent = buyActive ? "Buy shares" : "Sell shares";
+	}
+
+	private bindDetailPriceRecalc(detailInput: HTMLInputElement, mainInput: HTMLInputElement): void {
+		const onDetailInput = (): void => {
+			mainInput.value = detailInput.value;
+			void recalculateDashboard(this, false);
+		};
+		detailInput.addEventListener("input", onDetailInput);
+		this.detailPriceUnbind = (): void => {
+			detailInput.removeEventListener("input", onDetailInput);
+		};
 	}
 
 	private renderDetailPriceInput(symbol: string): void {
@@ -254,13 +252,7 @@ export class PortfolioPage implements MutationHost {
 			return;
 		}
 		detailInput.value = mainInput.value;
-		const onDetailInput = (): void => {
-			mainInput.value = detailInput.value;
-		};
-		detailInput.addEventListener("input", onDetailInput);
-		this.detailPriceUnbind = (): void => {
-			detailInput.removeEventListener("input", onDetailInput);
-		};
+		this.bindDetailPriceRecalc(detailInput, mainInput);
 	}
 
 	private openHoldingDetail(symbol: string, account: Account): void {
@@ -288,7 +280,7 @@ export class PortfolioPage implements MutationHost {
 		this.el.detailTransactionsEmpty.hidden = txHtml !== "";
 	}
 
-	private onHoldingsClick(event: Event): void {
+	public onHoldingsClick(event: Event): void {
 		const row = (event.target as HTMLElement | null)?.closest("[data-symbol]");
 		const symbol = row?.getAttribute("data-symbol");
 		const account = row?.getAttribute("data-account") as Account | null;
@@ -301,6 +293,7 @@ export class PortfolioPage implements MutationHost {
 	private async refreshAll(): Promise<void> {
 		await refreshHoldings(this);
 		await refreshTransactions(this);
+		this.syncTradeAccountFromTab();
 		this.renderOverview();
 	}
 
