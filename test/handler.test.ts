@@ -323,6 +323,15 @@ describe("Stories 5/6: Saving and loading", () => {
 		await writeFile(path, JSON.stringify([{ holdings: [{ symbol: "NVDA", shares: -5, avgCostPerShare: 200 }] }]));
 		await expect(startService(path)).rejects.toThrow("shares cannot be zero or negative");
 	});
+
+	test("invalid holding currency is refused", async () => {
+		const { path } = await bareService();
+		await writeFile(
+			path,
+			JSON.stringify([{ holdings: [{ symbol: "NVDA", shares: 10, avgCostPerShare: 200, currency: "EUR" }] }]),
+		);
+		await expect(startService(path)).rejects.toThrow("saved holding has invalid field types");
+	});
 });
 
 describe("Routing", () => {

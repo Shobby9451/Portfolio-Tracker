@@ -71,7 +71,10 @@ function assertSavedHolding(holding: unknown): asserts holding is {
 		holding === null ||
 		typeof (holding as { symbol?: unknown }).symbol !== "string" ||
 		typeof (holding as { shares?: unknown }).shares !== "number" ||
-		typeof (holding as { avgCostPerShare?: unknown }).avgCostPerShare !== "number"
+		typeof (holding as { avgCostPerShare?: unknown }).avgCostPerShare !== "number" ||
+		((holding as { currency?: unknown }).currency !== undefined &&
+			(holding as { currency?: unknown }).currency !== "CAD" &&
+			(holding as { currency?: unknown }).currency !== "USD")
 	) {
 		throw new Error("saved holding has invalid field types");
 	}
