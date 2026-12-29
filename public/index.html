@@ -32,14 +32,14 @@
 			</section>
 
 			<section class="hero card" id="hero-summary" hidden>
-				<p class="hero-label">Total portfolio value</p>
+				<p class="hero-label">Total portfolio value (CAD)</p>
 				<p class="hero-value" id="hero-total-value">—</p>
 				<p class="hero-return" id="hero-total-return">Add prices to see returns</p>
 			</section>
 
 			<div class="summary-grid" id="summary-cards" hidden>
 				<div class="card summary-card">
-					<p class="summary-label">Total value</p>
+					<p class="summary-label">Total value (CAD)</p>
 					<p class="summary-value" id="card-total-value">—</p>
 				</div>
 				<div class="card summary-card">
@@ -85,7 +85,11 @@
 
 			<section class="card" id="prices-section" hidden>
 				<h2>Current prices</h2>
-				<p class="muted section-hint">Edit prices manually or use Fetch live prices in the header.</p>
+				<p class="muted section-hint">Edit prices manually or use Fetch live prices in the header. USD holdings need a USD/CAD rate for portfolio totals.</p>
+				<label class="field fx-rate-field">
+					<span class="field-label">USD/CAD rate (CAD per 1 USD)</span>
+					<input type="number" id="fx-rate" min="0" step="any" inputmode="decimal" placeholder="e.g. 1.36" aria-label="USD to CAD exchange rate">
+				</label>
 				<div id="prices" class="prices-grid"></div>
 			</section>
 
@@ -108,6 +112,13 @@
 						<label class="field">
 							<span class="field-label">Price per share</span>
 							<input type="number" id="buy-price" min="0" step="any" required>
+						</label>
+						<label class="field">
+							<span class="field-label">Currency</span>
+							<select id="buy-currency" aria-label="Purchase currency">
+								<option value="CAD" selected>CAD</option>
+								<option value="USD">USD</option>
+							</select>
 						</label>
 						<button type="submit" class="btn btn-primary">Buy shares</button>
 					</form>

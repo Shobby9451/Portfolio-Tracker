@@ -1,4 +1,4 @@
-import type { HoldingData, HoldingReturn, TransactionData } from "./api";
+import type { Currency, HoldingData, HoldingReturn, HoldingReturnWithCurrency, TransactionData } from "./api";
 
 /** Escapes text for safe use inside HTML and double-quoted attributes. */
 export function escapeHtml(text: string): string {
@@ -12,6 +12,14 @@ export function escapeHtml(text: string): string {
 
 export function money(amount: number): string {
 	return "$" + amount.toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+export function moneyCad(amount: number): string {
+	return `${money(amount)} CAD`;
+}
+
+function moneyWithCurrency(amount: number, currency: Currency): string {
+	return `${money(amount)} ${currency}`;
 }
 
 function percent(fraction: number): string {
@@ -79,7 +87,7 @@ export function returnTone(dollarReturn: number): string {
 }
 
 export function holdingHtml(holding: HoldingData): string {
-	return `${escapeHtml(holding.symbol)}: ${holding.shares} shares @ ${money(holding.avgCostPerShare)} avg cost`;
+	return `${escapeHtml(holding.symbol)} (${holding.currency}): ${holding.shares} shares @ ${moneyWithCurrency(holding.avgCostPerShare, holding.currency)} avg cost`;
 }
 
 export function holdingsHtml(holdings: HoldingData[]): string {
@@ -102,13 +110,14 @@ export function holdingsListHtml(holdings: HoldingData[], metrics: Record<string
 			if (data?.returnData !== undefined) {
 				const ret = data.returnData;
 				rowClass += " " + returnClass(ret.dollarReturn);
-				returnText = `${money(ret.dollarReturn)} (${percent(ret.percentReturn)})`;
+				const cur = (ret as HoldingReturnWithCurrency).currency ?? holding.currency;
+				returnText = `${moneyWithCurrency(ret.dollarReturn, cur)} (${percent(ret.percentReturn)})`;
 			}
 			return `<li>
 				<button type="button" class="${rowClass}" data-symbol="${escapeHtml(symbol)}">
 					<span class="holding-main">
-						<span class="holding-symbol">${escapeHtml(symbol)}</span>
-						<span class="holding-shares muted">${holding.shares} shares · avg ${money(holding.avgCostPerShare)}</span>
+						<span class="holding-symbol">${escapeHtml(symbol)} <span class="holding-currency muted">${escapeHtml(holding.currency)}</span></span>
+						<span class="holding-shares muted">${holding.shares} shares · avg ${moneyWithCurrency(holding.avgCostPerShare, holding.currency)}</span>
 					</span>
 					<span class="holding-metrics">
 						<span><span class="metric-label">Price</span>${priceText}</span>
@@ -133,7 +142,10 @@ export function transactionsCardsHtml(transactions: TransactionData[]): string {
 	return transactions
 		.map((t) => {
 			const typeClass = t.type === "buy" ? "tx-buy" : "tx-sell";
-			const price = t.price === undefined ? "" : `<span class="tx-price">@ ${money(t.price)}</span>`;
+			const price =
+				t.price === undefined
+					? ""
+					: `<span class="tx-price">@ ${moneyWithCurrency(t.price, t.type === "buy" && t.currency !== undefined ? t.currency : "CAD")}</span>`;
 			return `<li class="transaction-item ${typeClass}">
 				<span class="tx-type">${t.type === "buy" ? "Buy" : "Sell"}</span>
 				<span class="tx-body">${t.shares} shares · <strong>${escapeHtml(t.symbol)}</strong> ${price}</span>
@@ -148,7 +160,7 @@ export function transactionsForSymbolHtml(transactions: TransactionData[], symbo
 }
 
 export function valueHtml(totalValue: number): string {
-	return "Total value: " + money(totalValue);
+	return "Total value: " + moneyCad(totalValue);
 }
 
 export function weightsHtml(weights: Record<string, number>): string {
@@ -160,20 +172,20 @@ export function weightsHtml(weights: Record<string, number>): string {
 }
 
 export function returnsHtml(returns: HoldingReturn): string {
-	return `Return: ${money(returns.dollarReturn)} (${percent(returns.percentReturn)})`;
+	return `Return: ${moneyCad(returns.dollarReturn)} (${percent(returns.percentReturn)})`;
 }
 
 export function formatReturnLine(returns: HoldingReturn): string {
-	return `${money(returns.dollarReturn)} (${percent(returns.percentReturn)})`;
+	return `${moneyCad(returns.dollarReturn)} (${percent(returns.percentReturn)})`;
 }
 
-export function perHoldingReturnsHtml(returns: Record<string, HoldingReturn>): string {
+export function perHoldingReturnsHtml(returns: Record<string, HoldingReturnWithCurrency>): string {
 	return Object.entries(returns)
 		.map(([symbol, ret]) => {
 			const cls = returnClass(ret.dollarReturn);
 			return `<li class="performance-item ${cls}">
-				<span class="perf-symbol">${escapeHtml(symbol)}</span>
-				<span class="perf-values">${money(ret.dollarReturn)} <span class="muted">(${percent(ret.percentReturn)})</span></span>
+				<span class="perf-symbol">${escapeHtml(symbol)} <span class="muted">${escapeHtml(ret.currency)}</span></span>
+				<span class="perf-values">${moneyWithCurrency(ret.dollarReturn, ret.currency)} <span class="muted">(${percent(ret.percentReturn)})</span></span>
 			</li>`;
 		})
 		.join("");
@@ -240,11 +252,13 @@ export function holdingDetailStatsHtml(holding: HoldingData, metrics: HoldingMet
 	if (metrics?.returnData !== undefined) {
 		const ret = metrics.returnData;
 		const cls = returnClass(ret.dollarReturn);
-		returnBlock = `<p class="detail-return ${cls}">${money(ret.dollarReturn)} <span class="muted">(${percent(ret.percentReturn)})</span></p>`;
+		const cur = (ret as HoldingReturnWithCurrency).currency ?? holding.currency;
+		returnBlock = `<p class="detail-return ${cls}">${moneyWithCurrency(ret.dollarReturn, cur)} <span class="muted">(${percent(ret.percentReturn)})</span></p>`;
 	}
 	return `<dl class="detail-grid">
 		<div><dt>Shares</dt><dd>${holding.shares}</dd></div>
-		<div><dt>Average cost</dt><dd>${money(holding.avgCostPerShare)}</dd></div>
+		<div><dt>Currency</dt><dd>${escapeHtml(holding.currency)}</dd></div>
+		<div><dt>Average cost</dt><dd>${moneyWithCurrency(holding.avgCostPerShare, holding.currency)}</dd></div>
 		<div><dt>Current price</dt><dd>${priceText}</dd></div>
 		<div><dt>Market value</dt><dd>${valueText}</dd></div>
 		<div><dt>Weight</dt><dd>${weightText}</dd></div>

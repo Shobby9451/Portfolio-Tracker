@@ -34,14 +34,14 @@ async function bareService(): Promise<{ service: AppService; path: string }> {
 describe("Viewing the holdings in my portfolio", () => {
 	test("shows holdings with correct symbol, shares, and average price", async () => {
 		const { service } = await serviceWithPortfolio(); // pull service from result of serviceWithPortfolio
-		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
-		await dispatch(routes, service, "POST", "/buy", { symbol: "MSFT", shares: 5, price: 300 });
+		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200, currency: "CAD" });
+		await dispatch(routes, service, "POST", "/buy", { symbol: "MSFT", shares: 5, price: 300, currency: "CAD" });
 		const res = await dispatch(routes, service, "GET", "/holdings", undefined);
 		expect(res.status).toBe(200);
 		expect(res.body).toEqual({
 			holdings: [
-				{ symbol: "NVDA", shares: 10, avgCostPerShare: 200 },
-				{ symbol: "MSFT", shares: 5, avgCostPerShare: 300 },
+				{ symbol: "NVDA", shares: 10, avgCostPerShare: 200, currency: "CAD" },
+				{ symbol: "MSFT", shares: 5, avgCostPerShare: 300, currency: "CAD" },
 			],
 		});
 	});
@@ -55,7 +55,7 @@ describe("Viewing the holdings in my portfolio", () => {
 
 	test("unknown symbol returns 404 with an error body", async () => {
 		const { service } = await serviceWithPortfolio();
-		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
+		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200, currency: "CAD" });
 		const res = await dispatch(routes, service, "GET", "/holdings?symbol=TSLA", undefined);
 		expect(res.status).toBe(404);
 		expect(res.body).toEqual({ error: "TSLA does not exist in your portfolio" });
@@ -65,45 +65,70 @@ describe("Viewing the holdings in my portfolio", () => {
 describe("Buying shares", () => {
 	test("buying more of a held security updates the weighted average", async () => {
 		const { service } = await serviceWithPortfolio();
-		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
-		const res = await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 300 }); // we buy 10 more shares in our portfolio
+		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200, currency: "CAD" });
+		const res = await dispatch(routes, service, "POST", "/buy", {
+			symbol: "NVDA",
+			shares: 10,
+			price: 300,
+			currency: "CAD",
+		}); // we buy 10 more shares in our portfolio
 		expect(res.status).toBe(200);
 		expect(res.body).toEqual({
-			holdings: [{ symbol: "NVDA", shares: 20, avgCostPerShare: 250 }], // updates to 250 per share cost
+			holdings: [{ symbol: "NVDA", shares: 20, avgCostPerShare: 250, currency: "CAD" }], // updates to 250 per share cost
 		});
 	});
 
 	test("buying a new security adds a holding", async () => {
 		const { service } = await serviceWithPortfolio();
-		const res = await dispatch(routes, service, "POST", "/buy", { symbol: "MSFT", shares: 5, price: 400 });
+		const res = await dispatch(routes, service, "POST", "/buy", {
+			symbol: "MSFT",
+			shares: 5,
+			price: 400,
+			currency: "CAD",
+		});
 		expect(res.status).toBe(200);
 		expect(res.body).toEqual({
-			holdings: [{ symbol: "MSFT", shares: 5, avgCostPerShare: 400 }],
+			holdings: [{ symbol: "MSFT", shares: 5, avgCostPerShare: 400, currency: "CAD" }],
 		});
 	});
 
 	test("zero shares is rejected and the portfolio is unchanged", async () => {
 		const { service } = await serviceWithPortfolio();
-		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
-		const res = await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 0, price: 200 });
+		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200, currency: "CAD" });
+		const res = await dispatch(routes, service, "POST", "/buy", {
+			symbol: "NVDA",
+			shares: 0,
+			price: 200,
+			currency: "CAD",
+		});
 		expect(res.status).toBe(400);
 		expect(res.body).toEqual({ error: "number of shares cannot be zero or negative" });
 		const after = await dispatch(routes, service, "GET", "/holdings", undefined);
 		expect(after.body).toEqual({
-			holdings: [{ symbol: "NVDA", shares: 10, avgCostPerShare: 200 }], // after rejecting, holdings is still the same as first buy
+			holdings: [{ symbol: "NVDA", shares: 10, avgCostPerShare: 200, currency: "CAD" }], // after rejecting, holdings is still the same as first buy
 		});
 	});
 
 	test("negative price is rejected", async () => {
 		const { service } = await serviceWithPortfolio();
-		const res = await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: -50 });
+		const res = await dispatch(routes, service, "POST", "/buy", {
+			symbol: "NVDA",
+			shares: 10,
+			price: -50,
+			currency: "CAD",
+		});
 		expect(res.status).toBe(400);
 		expect(res.body).toEqual({ error: "price cannot be zero or negative" });
 	});
 
 	test("buy with no portfolio returns 404", async () => {
 		const { service } = await bareService();
-		const res = await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
+		const res = await dispatch(routes, service, "POST", "/buy", {
+			symbol: "NVDA",
+			shares: 10,
+			price: 200,
+			currency: "CAD",
+		});
 		expect(res.status).toBe(404);
 		expect(res.body).toEqual({ error: "no portfolio" });
 	});
@@ -112,17 +137,17 @@ describe("Buying shares", () => {
 describe("Selling shares", () => {
 	test("partial sell reduces shares and leaves average cost unchanged", async () => {
 		const { service } = await serviceWithPortfolio();
-		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
+		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200, currency: "CAD" });
 		const res = await dispatch(routes, service, "POST", "/sell", { symbol: "NVDA", shares: 4 });
 		expect(res.status).toBe(200);
 		expect(res.body).toEqual({
-			holdings: [{ symbol: "NVDA", shares: 6, avgCostPerShare: 200 }],
+			holdings: [{ symbol: "NVDA", shares: 6, avgCostPerShare: 200, currency: "CAD" }],
 		});
 	});
 
 	test("selling all shares removes the holding", async () => {
 		const { service } = await serviceWithPortfolio();
-		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
+		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200, currency: "CAD" });
 		const res = await dispatch(routes, service, "POST", "/sell", { symbol: "NVDA", shares: 10 });
 		expect(res.status).toBe(200);
 		expect(res.body).toEqual({ holdings: [] });
@@ -130,13 +155,13 @@ describe("Selling shares", () => {
 
 	test("oversell is rejected and the holding is unchanged", async () => {
 		const { service } = await serviceWithPortfolio();
-		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
+		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200, currency: "CAD" });
 		const res = await dispatch(routes, service, "POST", "/sell", { symbol: "NVDA", shares: 15 });
 		expect(res.status).toBe(400);
 		expect(res.body).toEqual({ error: "cannot sell more shares than you own" });
 		const after = await dispatch(routes, service, "GET", "/holdings", undefined);
 		expect(after.body).toEqual({
-			holdings: [{ symbol: "NVDA", shares: 10, avgCostPerShare: 200 }],
+			holdings: [{ symbol: "NVDA", shares: 10, avgCostPerShare: 200, currency: "CAD" }],
 		});
 	});
 
@@ -151,8 +176,8 @@ describe("Selling shares", () => {
 describe("Viewing weights and returns", () => {
 	async function serviceWithTwoHoldings(): Promise<AppService> {
 		const { service } = await serviceWithPortfolio();
-		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
-		await dispatch(routes, service, "POST", "/buy", { symbol: "MSFT", shares: 10, price: 300 });
+		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200, currency: "CAD" });
+		await dispatch(routes, service, "POST", "/buy", { symbol: "MSFT", shares: 10, price: 300, currency: "CAD" });
 		return service;
 	}
 
@@ -188,6 +213,66 @@ describe("Viewing weights and returns", () => {
 	});
 });
 
+describe("Currency API", () => {
+	test("buy without currency returns 400", async () => {
+		const { service } = await serviceWithPortfolio();
+		const res = await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
+		expect(res.status).toBe(400);
+		expect(res.body).toEqual({ error: 'currency is required and must be "CAD" or "USD"' });
+	});
+
+	test("value with USD holding and no fxRate returns 400", async () => {
+		const { service } = await serviceWithPortfolio();
+		await dispatch(routes, service, "POST", "/buy", {
+			symbol: "NVDA",
+			shares: 10,
+			price: 100,
+			currency: "USD",
+		});
+		const res = await dispatch(routes, service, "GET", "/value?NVDA=150", undefined);
+		expect(res.status).toBe(400);
+		expect(res.body).toEqual({
+			error: "fxRate query parameter is required when the portfolio holds USD securities",
+		});
+	});
+
+	test("value with fxRate converts USD holdings to CAD", async () => {
+		const { service } = await serviceWithPortfolio();
+		await dispatch(routes, service, "POST", "/buy", {
+			symbol: "NVDA",
+			shares: 10,
+			price: 100,
+			currency: "USD",
+		});
+		const res = await dispatch(routes, service, "GET", "/value?NVDA=150&fxRate=1.36", undefined);
+		expect(res.status).toBe(200);
+		expect(res.body).toEqual({ totalValue: 2040 });
+		const returns = await dispatch(routes, service, "GET", "/returns?NVDA=150&fxRate=1.36", undefined);
+		expect(returns.status).toBe(200);
+		expect(returns.body).toEqual({ dollarReturn: 680, percentReturn: 0.5 });
+	});
+
+	test("holdings saved without currency load as CAD", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "portfolios-"));
+		const path = join(dir, "portfolios.json");
+		await writeFile(
+			path,
+			JSON.stringify([
+				{
+					holdings: [{ symbol: "NVDA", shares: 10, avgCostPerShare: 200 }],
+					transactions: [{ type: "buy", symbol: "NVDA", shares: 10, price: 200 }],
+				},
+			]),
+		);
+		const service = await startService(path);
+		const res = await dispatch(routes, service, "GET", "/holdings", undefined);
+		expect(res.status).toBe(200);
+		expect(res.body).toEqual({
+			holdings: [{ symbol: "NVDA", shares: 10, avgCostPerShare: 200, currency: "CAD" }],
+		});
+	});
+});
+
 describe("Creating a portfolio", () => {
 	test("creates an empty portfolio with 201", async () => {
 		const { service } = await bareService();
@@ -207,13 +292,18 @@ describe("Creating a portfolio", () => {
 describe("Stories 5/6: Saving and loading", () => {
 	test("change via dispatch survives a fresh service", async () => {
 		const { service, path } = await serviceWithPortfolio();
-		const bought = await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
+		const bought = await dispatch(routes, service, "POST", "/buy", {
+			symbol: "NVDA",
+			shares: 10,
+			price: 200,
+			currency: "CAD",
+		});
 		expect(bought.status).toBe(200);
 		const fresh = await startService(path);
 		const back = await dispatch(routes, fresh, "GET", "/holdings", undefined);
 		expect(back.status).toBe(200);
 		expect(back.body).toEqual({
-			holdings: [{ symbol: "NVDA", shares: 10, avgCostPerShare: 200 }],
+			holdings: [{ symbol: "NVDA", shares: 10, avgCostPerShare: 200, currency: "CAD" }],
 		});
 	});
 
@@ -247,8 +337,8 @@ describe("Routing", () => {
 describe("Viewing per-holding returns", () => {
 	async function serviceWithReturnHoldings(): Promise<AppService> {
 		const { service } = await serviceWithPortfolio();
-		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
-		await dispatch(routes, service, "POST", "/buy", { symbol: "MSFT", shares: 10, price: 300 });
+		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200, currency: "CAD" });
+		await dispatch(routes, service, "POST", "/buy", { symbol: "MSFT", shares: 10, price: 300, currency: "CAD" });
 		return service;
 	}
 
@@ -257,8 +347,8 @@ describe("Viewing per-holding returns", () => {
 		const res = await dispatch(routes, service, "GET", "/returns/per-holding?NVDA=250&MSFT=360", undefined);
 		expect(res.status).toBe(200);
 		expect(res.body).toEqual({
-			NVDA: { dollarReturn: 500, percentReturn: 0.25 },
-			MSFT: { dollarReturn: 600, percentReturn: 0.2 },
+			NVDA: { dollarReturn: 500, percentReturn: 0.25, currency: "CAD" },
+			MSFT: { dollarReturn: 600, percentReturn: 0.2, currency: "CAD" },
 		});
 	});
 
@@ -273,12 +363,12 @@ describe("Viewing per-holding returns", () => {
 describe("Viewing transaction history", () => {
 	test("buy then sell shows entries in order", async () => {
 		const { service } = await serviceWithPortfolio();
-		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
+		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200, currency: "CAD" });
 		await dispatch(routes, service, "POST", "/sell", { symbol: "NVDA", shares: 4 });
 		const res = await dispatch(routes, service, "GET", "/transactions", undefined);
 		expect(res.status).toBe(200);
 		expect(res.body).toEqual([
-			{ type: "buy", symbol: "NVDA", shares: 10, price: 200 },
+			{ type: "buy", symbol: "NVDA", shares: 10, price: 200, currency: "CAD" },
 			{ type: "sell", symbol: "NVDA", shares: 4 },
 		]);
 	});
@@ -292,7 +382,12 @@ describe("Viewing transaction history", () => {
 
 	test("rejected buy records no transaction", async () => {
 		const { service } = await serviceWithPortfolio();
-		const res = await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: -5, price: 200 });
+		const res = await dispatch(routes, service, "POST", "/buy", {
+			symbol: "NVDA",
+			shares: -5,
+			price: 200,
+			currency: "CAD",
+		});
 		expect(res.status).toBe(400);
 		expect(res.body).toEqual({ error: "number of shares cannot be zero or negative" });
 		const after = await dispatch(routes, service, "GET", "/transactions", undefined);
@@ -309,13 +404,13 @@ describe("Viewing transaction history", () => {
 
 	test("history survives a fresh service", async () => {
 		const { service, path } = await serviceWithPortfolio();
-		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200 });
+		await dispatch(routes, service, "POST", "/buy", { symbol: "NVDA", shares: 10, price: 200, currency: "CAD" });
 		await dispatch(routes, service, "POST", "/sell", { symbol: "NVDA", shares: 4 });
 		const fresh = await startService(path);
 		const res = await dispatch(routes, fresh, "GET", "/transactions", undefined);
 		expect(res.status).toBe(200);
 		expect(res.body).toEqual([
-			{ type: "buy", symbol: "NVDA", shares: 10, price: 200 },
+			{ type: "buy", symbol: "NVDA", shares: 10, price: 200, currency: "CAD" },
 			{ type: "sell", symbol: "NVDA", shares: 4 },
 		]);
 	});

@@ -1,4 +1,4 @@
-import { Holding, Portfolio, type Transaction } from "../portfolio";
+import { type Currency, Holding, Portfolio, type Transaction } from "../portfolio";
 import type { Result } from "../result";
 import { readJsonFile, writeJsonFile } from "./persistence";
 
@@ -38,7 +38,7 @@ export async function startService(path: string): Promise<AppService> {
 }
 
 function assertSavedPortfolio(portfolio: unknown): asserts portfolio is {
-	holdings: { symbol: string; shares: number; avgCostPerShare: number }[];
+	holdings: { symbol: string; shares: number; avgCostPerShare: number; currency?: Currency }[];
 	transactions?: Transaction[];
 } {
 	if (
@@ -64,6 +64,7 @@ function assertSavedHolding(holding: unknown): asserts holding is {
 	symbol: string;
 	shares: number;
 	avgCostPerShare: number;
+	currency?: Currency;
 } {
 	if (
 		typeof holding !== "object" ||
@@ -84,19 +85,22 @@ function assertSavedTransaction(transaction: unknown): asserts transaction is Tr
 		typeof (transaction as { symbol?: unknown }).symbol !== "string" ||
 		typeof (transaction as { shares?: unknown }).shares !== "number" ||
 		((transaction as { price?: unknown }).price !== undefined &&
-			typeof (transaction as { price?: unknown }).price !== "number")
+			typeof (transaction as { price?: unknown }).price !== "number") ||
+		((transaction as { currency?: unknown }).currency !== undefined &&
+			(transaction as { currency?: unknown }).currency !== "CAD" &&
+			(transaction as { currency?: unknown }).currency !== "USD")
 	) {
 		throw new Error("saved transaction has invalid field types");
 	}
 }
 
 function rebuildPortfolio(portfolio: {
-	holdings: { symbol: string; shares: number; avgCostPerShare: number }[];
+	holdings: { symbol: string; shares: number; avgCostPerShare: number; currency?: Currency }[];
 	transactions?: Transaction[];
 }): Portfolio {
 	const holdings: Holding[] = [];
 	for (const holding of portfolio.holdings) {
-		holdings.push(new Holding(holding.symbol, holding.shares, holding.avgCostPerShare));
+		holdings.push(new Holding(holding.symbol, holding.shares, holding.avgCostPerShare, holding.currency ?? "CAD"));
 	}
 	const transactions: Transaction[] = [];
 	for (const transaction of portfolio.transactions ?? []) {
@@ -105,6 +109,7 @@ function rebuildPortfolio(portfolio: {
 			symbol: transaction.symbol,
 			shares: transaction.shares,
 			price: transaction.price,
+			currency: transaction.currency,
 		});
 	}
 	return new Portfolio(holdings, transactions);
@@ -119,12 +124,14 @@ export async function saveService(service: AppService): Promise<Result<void, str
 			symbol: holding.symbol,
 			shares: holding.shares,
 			avgCostPerShare: holding.avgCostPerShare,
+			currency: holding.currency,
 		})),
 		transactions: portfolio.transactions.map((transaction) => ({
 			type: transaction.type,
 			symbol: transaction.symbol,
 			shares: transaction.shares,
 			price: transaction.price,
+			currency: transaction.currency,
 		})),
 	}));
 	return await writeJsonFile(service.path, data);

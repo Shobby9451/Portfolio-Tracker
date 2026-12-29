@@ -1,12 +1,14 @@
 import type { Result } from "../result";
 import {
 	buyShares,
+	type Currency,
 	createPortfolio,
 	type FetchLike,
 	getHolding,
 	getHoldings,
 	getLivePrices,
 	getTransactions,
+	getUsdCadRate,
 	type HoldingData,
 	type Prices,
 	sellShares,
@@ -39,6 +41,7 @@ export type MutationHost = {
 	closeHoldingDetail(): void;
 	overviewPriceInput(symbol: string): HTMLInputElement | null;
 	readPrices(): Result<Prices, string>;
+	readFxRate(): number | undefined;
 };
 
 export async function refreshHoldings(host: MutationHost): Promise<void> {
@@ -84,7 +87,7 @@ export async function afterPortfolioMutation(host: MutationHost): Promise<void> 
 		host.renderOverview();
 		return;
 	}
-	await loadDashboard(host, prices.value, false);
+	await loadDashboard(host, prices.value, false, host.readFxRate());
 }
 
 export async function createPortfolioAction(host: MutationHost): Promise<void> {
@@ -100,12 +103,18 @@ export async function createPortfolioAction(host: MutationHost): Promise<void> {
 	host.renderOverview();
 }
 
-export async function buyAction(host: MutationHost, symbol: string, shares: number, price: number): Promise<void> {
+export async function buyAction(
+	host: MutationHost,
+	symbol: string,
+	shares: number,
+	price: number,
+	currency: Currency,
+): Promise<void> {
 	if (symbol === "" || Number.isNaN(shares) || Number.isNaN(price)) {
 		host.showMessage("Enter a valid symbol, shares, and price.");
 		return;
 	}
-	const result = await buyShares(host.fetchLike, symbol, shares, price);
+	const result = await buyShares(host.fetchLike, symbol, shares, price, currency);
 	if (result.ok === false) {
 		host.showMessage(result.error);
 		return;
@@ -186,6 +195,10 @@ export async function fetchLivePricesAction(host: MutationHost): Promise<void> {
 		return;
 	}
 	applyPricesToInputs(host, quoted.value);
+	const fx = await getUsdCadRate(host.fetchLike);
+	if (fx.ok === true) {
+		host.el.fxRateInput.value = String(fx.value);
+	}
 	host.clearMessage();
 	await refreshValuesAction(host);
 }
@@ -198,14 +211,19 @@ export async function refreshValuesAction(host: MutationHost): Promise<void> {
 		host.showMessage(prices.error);
 		return;
 	}
-	if (await loadDashboard(host, prices.value, true)) {
+	if (await loadDashboard(host, prices.value, true, host.readFxRate())) {
 		host.clearMessage();
 	}
 }
 
-export async function loadDashboard(host: MutationHost, prices: Prices, showErrors: boolean): Promise<boolean> {
+export async function loadDashboard(
+	host: MutationHost,
+	prices: Prices,
+	showErrors: boolean,
+	fxRate?: number,
+): Promise<boolean> {
 	host.metrics.prices = prices;
-	const loaded = await fetchDashboardFromApi(host.fetchLike, prices);
+	const loaded = await fetchDashboardFromApi(host.fetchLike, prices, fxRate);
 	if (loaded.ok === false) {
 		if (showErrors) {
 			host.showMessage(loaded.error);

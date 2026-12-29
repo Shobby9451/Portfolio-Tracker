@@ -1,7 +1,22 @@
-import { Portfolio, Prices } from "../portfolio";
+import { type Currency, type Holding, Portfolio, parseCurrency } from "../portfolio";
 import { fail, type HttpRequest, type HttpResponse, type Route, respond } from "./framework/router";
 import { fetchLivePrices } from "./prices";
 import { AppService, saveService } from "./service";
+import { parsePricesAndFx } from "./valueQuery";
+
+function holdingJson(holding: Holding): {
+	symbol: string;
+	shares: number;
+	avgCostPerShare: number;
+	currency: Currency;
+} {
+	return {
+		symbol: holding.symbol,
+		shares: holding.shares,
+		avgCostPerShare: holding.avgCostPerShare,
+		currency: holding.currency,
+	};
+}
 
 /**
  * The route table mapping routes to handlers. Routes are tried in order
@@ -60,13 +75,23 @@ export async function buyShares(request: HttpRequest, service: AppService): Prom
 	if (typeof body !== "object" || body === null || Array.isArray(body)) {
 		return fail(400, "body must be an object with symbol, shares, and price");
 	}
-	const { symbol, shares, price } = body as { symbol: unknown; shares: unknown; price: unknown }; // set variable names as body.symbol, body.shares, body.price as unknown
+	const { symbol, shares, price, currency } = body as {
+		symbol: unknown;
+		shares: unknown;
+		price: unknown;
+		currency: unknown;
+	};
 	if (typeof symbol !== "string" || typeof shares !== "number" || typeof price !== "number") {
-		// check that body is in correct type or throw
 		return fail(400, "body must have a string symbol and number shares and price");
 	}
-	// use buyShares
-	const result = portfolio.buyShares(symbol, shares, price);
+	if (currency === undefined) {
+		return fail(400, 'currency is required and must be "CAD" or "USD"');
+	}
+	const parsedCurrency = parseCurrency(currency);
+	if (parsedCurrency.ok === false) {
+		return fail(400, parsedCurrency.error);
+	}
+	const result = portfolio.buyShares(symbol, shares, price, parsedCurrency.value);
 	if (result.ok === false) {
 		// use buyShares error message
 		return fail(400, result.error);
@@ -80,12 +105,7 @@ export async function buyShares(request: HttpRequest, service: AppService): Prom
 		return fail(500, saved.error);
 	}
 	return respond(200, {
-		// 200 for updating portfolio, return list of updated holdings
-		holdings: result.value.holdings.map((h) => ({
-			symbol: h.symbol,
-			shares: h.shares,
-			avgCostPerShare: h.avgCostPerShare,
-		})),
+		holdings: result.value.holdings.map((h) => holdingJson(h)),
 	});
 }
 
@@ -121,11 +141,7 @@ export async function sellShares(request: HttpRequest, service: AppService): Pro
 		return fail(500, saved.error);
 	}
 	return respond(200, {
-		holdings: result.value.holdings.map((h) => ({
-			symbol: h.symbol,
-			shares: h.shares,
-			avgCostPerShare: h.avgCostPerShare,
-		})),
+		holdings: result.value.holdings.map((h) => holdingJson(h)),
 	});
 }
 
@@ -149,14 +165,10 @@ export function getHoldings(request: HttpRequest, service: AppService): HttpResp
 			return fail(404, symbol + " does not exist in your portfolio");
 		}
 		const h = result.value;
-		return respond(200, { symbol: h.symbol, shares: h.shares, avgCostPerShare: h.avgCostPerShare });
+		return respond(200, holdingJson(h));
 	}
 	return respond(200, {
-		holdings: portfolio.holdings.map((h) => ({
-			symbol: h.symbol,
-			shares: h.shares,
-			avgCostPerShare: h.avgCostPerShare,
-		})),
+		holdings: portfolio.holdings.map((h) => holdingJson(h)),
 	});
 }
 
@@ -173,21 +185,11 @@ export function getTotalValue(request: HttpRequest, service: AppService): HttpRe
 	if (portfolio === undefined) {
 		return fail(404, "no portfolio");
 	} // cannot find portfolio, same check
-	const prices: Prices = {};
-	for (const [symbol, value] of Object.entries(request.query)) {
-		// turn query NVDA=250&MSFT=400 into key, value pairs and assign them to symbol and price respectively
-		if (value === undefined) {
-			// query is typed Partial<xxxx>, value can be undefined
-			continue;
-		}
-		const price = Number(value); // string to number
-		if (Number.isNaN(price)) {
-			// if price is not an number ....
-			return fail(400, "price for " + symbol + " must be a number");
-		}
-		prices[symbol] = price; // adds symbol as key and price as value in shape of { NVDA: 250, MSFT: 400, etc}
+	const parsed = parsePricesAndFx(request.query);
+	if (parsed.ok === false) {
+		return fail(400, parsed.error);
 	}
-	const result = portfolio.getTotalValue(prices);
+	const result = portfolio.getTotalValue(parsed.value.prices, parsed.value.fxRate);
 	if (result.ok === false) {
 		return fail(400, result.error);
 	}
@@ -207,18 +209,11 @@ export function getWeights(request: HttpRequest, service: AppService): HttpRespo
 	if (portfolio === undefined) {
 		return fail(404, "no portfolio");
 	}
-	const prices: Prices = {};
-	for (const [symbol, value] of Object.entries(request.query)) {
-		if (value === undefined) {
-			continue;
-		}
-		const price = Number(value);
-		if (Number.isNaN(price)) {
-			return fail(400, "price for " + symbol + " must be a number");
-		}
-		prices[symbol] = price;
+	const parsed = parsePricesAndFx(request.query);
+	if (parsed.ok === false) {
+		return fail(400, parsed.error);
 	}
-	const result = portfolio.getWeights(prices);
+	const result = portfolio.getWeights(parsed.value.prices, parsed.value.fxRate);
 	if (result.ok === false) {
 		return fail(400, result.error);
 	}
@@ -238,18 +233,11 @@ export function getPortfolioReturns(request: HttpRequest, service: AppService): 
 	if (portfolio === undefined) {
 		return fail(404, "no portfolio");
 	}
-	const prices: Prices = {};
-	for (const [symbol, value] of Object.entries(request.query)) {
-		if (value === undefined) {
-			continue;
-		}
-		const price = Number(value);
-		if (Number.isNaN(price)) {
-			return fail(400, "price for " + symbol + " must be a number");
-		}
-		prices[symbol] = price;
+	const parsed = parsePricesAndFx(request.query);
+	if (parsed.ok === false) {
+		return fail(400, parsed.error);
 	}
-	const result = portfolio.getPortfolioReturns(prices);
+	const result = portfolio.getPortfolioReturns(parsed.value.prices, parsed.value.fxRate);
 	if (result.ok === false) {
 		return fail(400, result.error);
 	}
@@ -269,18 +257,11 @@ export function getPerHoldingReturns(request: HttpRequest, service: AppService):
 	if (portfolio === undefined) {
 		return fail(404, "no portfolio");
 	}
-	const prices: Prices = {};
-	for (const [symbol, value] of Object.entries(request.query)) {
-		if (value === undefined) {
-			continue;
-		}
-		const price = Number(value);
-		if (Number.isNaN(price)) {
-			return fail(400, "price for " + symbol + " must be a number");
-		}
-		prices[symbol] = price;
+	const parsed = parsePricesAndFx(request.query);
+	if (parsed.ok === false) {
+		return fail(400, parsed.error);
 	}
-	const result = portfolio.getPerHoldingReturns(prices);
+	const result = portfolio.getPerHoldingReturns(parsed.value.prices);
 	if (result.ok === false) {
 		return fail(400, result.error);
 	}
