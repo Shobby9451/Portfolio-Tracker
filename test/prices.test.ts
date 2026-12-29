@@ -8,7 +8,7 @@ import {
 } from "../src/server/prices";
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
-const originalApiKey = process.env.TWELVE_DATA_API_KEY;
+const originalApiKey: string | undefined = process.env.TWELVE_DATA_API_KEY;
 
 afterEach(() => {
 	clearQuoteCacheForTests();
