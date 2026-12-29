@@ -49,6 +49,8 @@ pnpm test
 pnpm start
 ```
 
+Optional: set `TWELVE_DATA_API_KEY` to your [Twelve Data](https://twelvedata.com/) API key before `pnpm start` so live quotes use Twelve Data first (Yahoo remains the fallback). If the variable is unset, quotes use Yahoo only.
+
 Then open [http://localhost:3000](http://localhost:3000).
 
 Useful commands:

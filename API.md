@@ -81,10 +81,12 @@ Transaction history in order. Every entry includes `account`. Buys include `pric
 
 ### GET /prices
 
-Fetches delayed market quotes for comma-separated tickers (`symbols=NVDA,MSFT` or `USDCAD=X`).
+Fetches delayed market quotes for comma-separated tickers (`symbols=NVDA,MSFT`, `COPP.TO`, or `USDCAD=X`). Symbols are deduplicated server-side. Each symbol is cached in memory for five minutes.
 
-* Success: `200` with `{ prices: Record<string, number> }`.
-* Errors: `400` when `symbols` is missing; `502` when a quote fails.
+Quotes are resolved per symbol in order: fresh cache, Twelve Data (when `TWELVE_DATA_API_KEY` is set), Yahoo Finance, then stale cache. The server logs which source served each symbol (`cache`, `twelve-data`, `yahoo`, or `stale`).
+
+* Success: `200` with `{ prices: Record<string, number> }` and an optional `errors` object mapping any symbols that could not be quoted to a short message. Partial success is normal when one ticker fails.
+* Errors: `400` when `symbols` is missing or the list is empty after parsing.
 
 ### Unknown routes
 

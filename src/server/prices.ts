@@ -1,113 +1,205 @@
 import type { Prices } from "../portfolio";
 import type { Result } from "../result";
+import {
+	clearTwelveDataRateLimitForTests,
+	fetchTwelveDataBatch,
+	fetchYahooPrice,
+	type QuoteFetch,
+	readTwelveDataApiKey,
+	recordTwelveDataCredits,
+	type TwelveDataSymbolQuery,
+	twelveDataCreditsAvailable,
+} from "./priceProviders";
 
-/** Injectable HTTP client for quote requests (real `fetch` in production, fakes in tests). */
-export type QuoteFetch = (url: string, init?: RequestInit) => Promise<Response>;
+export type { QuoteFetch } from "./priceProviders";
 
-const CACHE_TTL_MS = 60_000;
-const quoteCache = new Map<string, { expiresAt: number; prices: Prices }>();
+export type LivePricesResult = {
+	prices: Prices;
+	errors?: Record<string, string>;
+};
 
-function normalizedSymbols(symbols: string[]): string[] {
-	const unique: string[] = [];
+export type PriceProvider = "cache" | "twelve-data" | "yahoo" | "stale";
+
+const CACHE_TTL_MS = 5 * 60 * 1000;
+
+type SymbolCacheEntry = { price: number; fetchedAt: number };
+const symbolCache = new Map<string, SymbolCacheEntry>();
+
+export type { TwelveDataSymbolQuery } from "./priceProviders";
+
+type PendingSymbol = { clientKey: string; requested: string };
+
+export function dedupeRequestedSymbols(symbols: string[]): PendingSymbol[] {
+	const seen = new Set<string>();
+	const list: PendingSymbol[] = [];
 	for (const raw of symbols) {
-		const symbol = raw.trim().toUpperCase();
-		if (symbol === "") {
+		const trimmed = raw.trim();
+		if (trimmed === "") {
 			continue;
 		}
-		if (!unique.includes(symbol)) {
-			unique.push(symbol);
+		const clientKey = trimmed.toUpperCase();
+		if (seen.has(clientKey)) {
+			continue;
+		}
+		seen.add(clientKey);
+		list.push({ clientKey, requested: trimmed });
+	}
+	return list;
+}
+
+/** Maps client symbols to Twelve Data parameters. Response keys remain client-facing symbols. */
+export function mapSymbolToTwelveData(clientKey: string): TwelveDataSymbolQuery {
+	if (clientKey === "USDCAD=X") {
+		return { clientKey, symbol: "USD/CAD", forexPair: "USD/CAD" };
+	}
+	const tsx = /^(.+)\.TO$/u.exec(clientKey);
+	if (tsx !== null) {
+		return { clientKey, symbol: tsx[1], exchange: "TSX" };
+	}
+	const tsxv = /^(.+)\.V$/u.exec(clientKey);
+	if (tsxv !== null) {
+		return { clientKey, symbol: tsxv[1], exchange: "TSXV" };
+	}
+	return { clientKey, symbol: clientKey };
+}
+
+function logQuoteSource(clientKey: string, provider: PriceProvider): void {
+	process.stdout.write(`quote ${clientKey}: ${provider}\n`);
+}
+
+function cacheFresh(entry: SymbolCacheEntry, now: number): boolean {
+	return now - entry.fetchedAt < CACHE_TTL_MS;
+}
+
+function storeCache(clientKey: string, price: number, now: number): void {
+	symbolCache.set(clientKey, { price, fetchedAt: now });
+}
+
+function splitFreshAndPending(list: PendingSymbol[], now: number, prices: Prices): PendingSymbol[] {
+	const pending: PendingSymbol[] = [];
+	for (const item of list) {
+		const cached = symbolCache.get(item.clientKey);
+		if (cached !== undefined && cacheFresh(cached, now)) {
+			prices[item.requested] = cached.price;
+			logQuoteSource(item.clientKey, "cache");
+		} else {
+			pending.push(item);
 		}
 	}
-	return unique;
+	return pending;
 }
 
-function cacheKey(symbols: string[]): string {
-	return normalizedSymbols(symbols).join(",");
-}
-
-function chartUrl(symbol: string): string {
-	const encoded = encodeURIComponent(symbol);
-	return `https://query1.finance.yahoo.com/v8/finance/chart/${encoded}?interval=1d&range=1d`;
-}
-
-function parseYahooChart(body: unknown, symbol: string): Result<number, string> {
-	if (typeof body !== "object" || body === null) {
-		return { ok: false, error: "invalid quote response for " + symbol };
-	}
-	const chart = (body as { chart?: unknown }).chart;
-	if (typeof chart !== "object" || chart === null) {
-		return { ok: false, error: "invalid quote response for " + symbol };
-	}
-	const results = (chart as { result?: unknown }).result;
-	if (!Array.isArray(results) || results.length === 0) {
-		return { ok: false, error: "no quote data for " + symbol };
-	}
-	const first = results[0];
-	if (typeof first !== "object" || first === null) {
-		return { ok: false, error: "invalid quote data for " + symbol };
-	}
-	const meta = (first as { meta?: unknown }).meta;
-	if (typeof meta !== "object" || meta === null) {
-		return { ok: false, error: "invalid quote metadata for " + symbol };
-	}
-	const price = (meta as { regularMarketPrice?: unknown }).regularMarketPrice;
-	if (typeof price !== "number" || Number.isNaN(price) || price <= 0) {
-		return { ok: false, error: "invalid price for " + symbol };
-	}
-	return { ok: true, value: price };
-}
-
-async function fetchSymbolPrice(symbol: string, quoteFetch: QuoteFetch): Promise<Result<number, string>> {
-	try {
-		const response = await quoteFetch(chartUrl(symbol), {
-			headers: { "User-Agent": "portfolio-tracker/1.0 (education)" },
-		});
-		if (response.ok === false) {
-			return { ok: false, error: "quote request for " + symbol + " failed with status " + response.status };
+function buildTwelveDataBatches(pending: PendingSymbol[]): TwelveDataSymbolQuery[][] {
+	const batches: TwelveDataSymbolQuery[][] = [];
+	const usBatch: TwelveDataSymbolQuery[] = [];
+	for (const item of pending) {
+		const query = mapSymbolToTwelveData(item.clientKey);
+		if (query.exchange !== undefined || query.forexPair !== undefined) {
+			batches.push([query]);
+		} else {
+			usBatch.push(query);
 		}
-		const body: unknown = await response.json();
-		return parseYahooChart(body, symbol);
-	} catch (error) {
-		return { ok: false, error: "could not fetch quote for " + symbol + ": " + String(error) };
+	}
+	if (usBatch.length > 0) {
+		batches.push(usBatch);
+	}
+	return batches;
+}
+
+async function applyTwelveData(
+	pending: PendingSymbol[],
+	prices: Prices,
+	stillMissing: Set<string>,
+	apiKey: string,
+	quoteFetch: QuoteFetch,
+	now: number,
+): Promise<void> {
+	const batches = buildTwelveDataBatches(pending);
+	const allowed = batches.filter((batch) => twelveDataCreditsAvailable(batch.length, now));
+	await Promise.all(
+		allowed.map(async (batch) => {
+			recordTwelveDataCredits(batch.length, now);
+			const outcomes = await fetchTwelveDataBatch(batch, apiKey, quoteFetch);
+			for (const query of batch) {
+				const outcome = outcomes.get(query.clientKey);
+				if (outcome === undefined || outcome.ok === false) {
+					continue;
+				}
+				const requested = pending.find((p) => p.clientKey === query.clientKey)?.requested ?? query.clientKey;
+				prices[requested] = outcome.value;
+				storeCache(query.clientKey, outcome.value, now);
+				logQuoteSource(query.clientKey, "twelve-data");
+				stillMissing.delete(query.clientKey);
+			}
+		}),
+	);
+}
+
+async function applyYahooAndStale(
+	pending: PendingSymbol[],
+	stillMissing: Set<string>,
+	prices: Prices,
+	errors: Record<string, string>,
+	quoteFetch: QuoteFetch,
+	now: number,
+): Promise<void> {
+	const targets = pending.filter((item) => stillMissing.has(item.clientKey));
+	const outcomes = await Promise.all(
+		targets.map(async (item) => ({ item, yahoo: await fetchYahooPrice(item.clientKey, quoteFetch) })),
+	);
+	for (const { item, yahoo } of outcomes) {
+		if (yahoo.ok === true) {
+			prices[item.requested] = yahoo.value;
+			storeCache(item.clientKey, yahoo.value, now);
+			logQuoteSource(item.clientKey, "yahoo");
+			stillMissing.delete(item.clientKey);
+			continue;
+		}
+		const stale = symbolCache.get(item.clientKey);
+		if (stale !== undefined) {
+			prices[item.requested] = stale.price;
+			logQuoteSource(item.clientKey, "stale");
+			stillMissing.delete(item.clientKey);
+			continue;
+		}
+		errors[item.requested] = yahoo.error;
 	}
 }
 
 /**
- * Fetches latest market prices for the given tickers (US symbols such as NVDA).
- * Uses Yahoo's public chart endpoint because Stooq blocks non-browser clients.
- * Results are cached briefly to avoid hammering the upstream service.
+ * Fetches latest market prices. Uses Twelve Data when configured, Yahoo as fallback,
+ * and per-symbol caching with partial error reporting.
  */
 export async function fetchLivePrices(
 	symbols: string[],
 	quoteFetch: QuoteFetch = fetch,
-): Promise<Result<Prices, string>> {
-	const list = normalizedSymbols(symbols);
+	now: number = Date.now(),
+): Promise<Result<LivePricesResult, string>> {
+	const list = dedupeRequestedSymbols(symbols);
 	if (list.length === 0) {
 		return { ok: false, error: "at least one symbol is required" };
 	}
 
-	const key = cacheKey(list);
-	const cached = quoteCache.get(key);
-	if (cached !== undefined && cached.expiresAt > Date.now()) {
-		return { ok: true, value: { ...cached.prices } };
-	}
-
-	const outcomes = await Promise.all(
-		list.map(async (symbol) => ({ symbol, result: await fetchSymbolPrice(symbol, quoteFetch) })),
-	);
 	const prices: Prices = {};
-	for (const { symbol, result } of outcomes) {
-		if (result.ok === false) {
-			return result;
-		}
-		prices[symbol] = result.value;
-	}
+	const errors: Record<string, string> = {};
+	const pending = splitFreshAndPending(list, now, prices);
+	const stillMissing = new Set(pending.map((item) => item.clientKey));
 
-	quoteCache.set(key, { expiresAt: Date.now() + CACHE_TTL_MS, prices: { ...prices } });
-	return { ok: true, value: prices };
+	const apiKey = readTwelveDataApiKey();
+	if (apiKey !== undefined && pending.length > 0) {
+		await applyTwelveData(pending, prices, stillMissing, apiKey, quoteFetch, now);
+	}
+	await applyYahooAndStale(pending, stillMissing, prices, errors, quoteFetch, now);
+
+	const result: LivePricesResult = { prices };
+	if (Object.keys(errors).length > 0) {
+		result.errors = errors;
+	}
+	return { ok: true, value: result };
 }
 
-/** Clears the in-memory quote cache (for tests). */
+/** Clears in-memory quote state (for tests). */
 export function clearQuoteCacheForTests(): void {
-	quoteCache.clear();
+	symbolCache.clear();
+	clearTwelveDataRateLimitForTests();
 }
