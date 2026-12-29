@@ -147,9 +147,18 @@ export function holdingsListHtml(
 	holdings: HoldingData[],
 	metrics: Record<string, HoldingMetrics> = {},
 	fxRate?: number,
+	groupByAccount = true,
 ): string {
 	if (holdings.length === 0) {
 		return "";
+	}
+	if (groupByAccount === false) {
+		return holdings
+			.map((holding) => {
+				const key = holdingPositionKey(holding.symbol, holding.account);
+				return holdingRowHtml(holding, metrics[key]);
+			})
+			.join("");
 	}
 	const sections: string[] = [];
 	for (const account of ACCOUNT_ORDER) {

@@ -5,7 +5,6 @@ import {
 	type Currency,
 	createPortfolio,
 	type FetchLike,
-	getHolding,
 	getHoldings,
 	getLivePrices,
 	getTransactions,
@@ -21,7 +20,6 @@ import {
 	fetchDashboardFromApi,
 	type PortfolioElements,
 } from "./portfolioDom";
-import { holdingHtml } from "./view";
 
 export type MutationHost = {
 	fetchLike: FetchLike;
@@ -38,6 +36,7 @@ export type MutationHost = {
 	showMessage(text: string): void;
 	clearMessage(): void;
 	setPortfolioSectionsVisible(visible: boolean): void;
+	setLivePricesNoteVisible(visible: boolean): void;
 	syncPriceInputsPreserveValues(): void;
 	renderOverview(): void;
 	closeHoldingDetail(): void;
@@ -80,6 +79,75 @@ export async function refreshTransactions(host: MutationHost): Promise<void> {
 	host.setTransactions(result.value);
 }
 
+export function applyPricesToInputs(host: MutationHost, prices: Prices): void {
+	for (const input of host.el.pricesDiv.querySelectorAll("input[data-symbol]")) {
+		const el = input as HTMLInputElement;
+		const symbol = el.dataset.symbol;
+		if (symbol === undefined) {
+			continue;
+		}
+		const price = prices[symbol.toUpperCase()] ?? prices[symbol];
+		if (price !== undefined) {
+			el.value = String(price);
+		}
+	}
+	if (host.selectedSymbol !== null) {
+		const detail = host.el.detailPricesSlot.querySelector("input[data-symbol]") as HTMLInputElement | null;
+		const main = host.overviewPriceInput(host.selectedSymbol);
+		if (detail !== null && main !== null) {
+			detail.value = main.value;
+		}
+	}
+}
+
+export async function tryAutoFetchLivePrices(host: MutationHost): Promise<boolean> {
+	if (host.holdings.length === 0) {
+		host.setLivePricesNoteVisible(false);
+		return false;
+	}
+	const quoted = await getLivePrices(
+		host.fetchLike,
+		host.holdings.map((holding) => holding.symbol),
+	);
+	if (quoted.ok === false) {
+		host.setLivePricesNoteVisible(true);
+		return false;
+	}
+	applyPricesToInputs(host, quoted.value);
+	const fx = await getUsdCadRate(host.fetchLike);
+	if (fx.ok === true) {
+		host.el.fxRateInput.value = String(fx.value);
+	}
+	host.setLivePricesNoteVisible(false);
+	return true;
+}
+
+export async function recalculateDashboard(host: MutationHost, showErrors: boolean): Promise<void> {
+	if (host.holdings.length === 0) {
+		clearComputedDashboard(host.metrics);
+		host.renderOverview();
+		host.clearMessage();
+		return;
+	}
+	const prices = host.readPrices();
+	if (prices.ok === false) {
+		clearComputedDashboard(host.metrics);
+		host.renderOverview();
+		if (showErrors) {
+			host.showMessage(prices.error);
+		}
+		return;
+	}
+	if (await loadDashboard(host, prices.value, showErrors, host.readFxRate(), host.readAccountFilter())) {
+		host.clearMessage();
+	}
+}
+
+export async function refreshDashboardAfterDataChange(host: MutationHost): Promise<void> {
+	await tryAutoFetchLivePrices(host);
+	await recalculateDashboard(host, false);
+}
+
 export async function afterPortfolioMutation(host: MutationHost): Promise<void> {
 	await refreshHoldings(host);
 	await refreshTransactions(host);
@@ -89,13 +157,7 @@ export async function afterPortfolioMutation(host: MutationHost): Promise<void> 
 		host.renderOverview();
 		return;
 	}
-	const prices = host.readPrices();
-	if (prices.ok === false) {
-		clearComputedDashboard(host.metrics);
-		host.renderOverview();
-		return;
-	}
-	await loadDashboard(host, prices.value, false, host.readFxRate(), host.readAccountFilter());
+	await refreshDashboardAfterDataChange(host);
 }
 
 export async function createPortfolioAction(host: MutationHost): Promise<void> {
@@ -129,7 +191,7 @@ export async function buyAction(
 		return;
 	}
 	host.clearMessage();
-	host.el.buyForm.reset();
+	host.el.tradeForm.reset();
 	await afterPortfolioMutation(host);
 }
 
@@ -144,7 +206,7 @@ export async function sellAction(host: MutationHost, symbol: string, shares: num
 		return;
 	}
 	host.clearMessage();
-	host.el.sellForm.reset();
+	host.el.tradeForm.reset();
 	if (host.selectedSymbol?.toLowerCase() === symbol.toLowerCase() && host.selectedAccount === account) {
 		const stillHeld = result.value.some(
 			(h) => h.symbol.toLowerCase() === symbol.toLowerCase() && h.account === account,
@@ -154,83 +216,6 @@ export async function sellAction(host: MutationHost, symbol: string, shares: num
 		}
 	}
 	await afterPortfolioMutation(host);
-}
-
-export async function lookupAction(host: MutationHost, symbol: string): Promise<void> {
-	if (symbol === "") {
-		host.showMessage("Enter a symbol to look up.");
-		return;
-	}
-	const result = await getHolding(host.fetchLike, symbol);
-	if (result.ok === false) {
-		host.showMessage(result.error);
-		host.el.lookupResult.textContent = "";
-		return;
-	}
-	host.clearMessage();
-	host.el.lookupResult.textContent = holdingHtml(result.value);
-}
-
-export function applyPricesToInputs(host: MutationHost, prices: Prices): void {
-	for (const input of host.el.pricesDiv.querySelectorAll("input[data-symbol]")) {
-		const el = input as HTMLInputElement;
-		const symbol = el.dataset.symbol;
-		if (symbol === undefined) {
-			continue;
-		}
-		const price = prices[symbol.toUpperCase()] ?? prices[symbol];
-		if (price !== undefined) {
-			el.value = String(price);
-		}
-	}
-	if (host.selectedSymbol !== null) {
-		const detail = host.el.detailPricesSlot.querySelector("input[data-symbol]") as HTMLInputElement | null;
-		const main = host.overviewPriceInput(host.selectedSymbol);
-		if (detail !== null && main !== null) {
-			detail.value = main.value;
-		}
-	}
-}
-
-export async function fetchLivePricesAction(host: MutationHost): Promise<void> {
-	if (host.holdings.length === 0) {
-		host.showMessage("Add holdings before fetching live prices.");
-		return;
-	}
-	const quoted = await getLivePrices(
-		host.fetchLike,
-		host.holdings.map((holding) => holding.symbol),
-	);
-	if (quoted.ok === false) {
-		host.showMessage(quoted.error);
-		return;
-	}
-	applyPricesToInputs(host, quoted.value);
-	const fx = await getUsdCadRate(host.fetchLike);
-	if (fx.ok === true) {
-		host.el.fxRateInput.value = String(fx.value);
-	}
-	host.clearMessage();
-	await refreshValuesAction(host);
-}
-
-export async function refreshValuesAction(host: MutationHost): Promise<void> {
-	if (host.holdings.length === 0) {
-		clearComputedDashboard(host.metrics);
-		host.renderOverview();
-		host.clearMessage();
-		return;
-	}
-	const prices = host.readPrices();
-	if (prices.ok === false) {
-		clearComputedDashboard(host.metrics);
-		host.renderOverview();
-		host.showMessage(prices.error);
-		return;
-	}
-	if (await loadDashboard(host, prices.value, true, host.readFxRate(), host.readAccountFilter())) {
-		host.clearMessage();
-	}
 }
 
 export async function loadDashboard(

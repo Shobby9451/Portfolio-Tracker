@@ -17,6 +17,7 @@ import {
 	valueHtml,
 	weightsHtml,
 } from "./view";
+import { filterHoldingsByAccount, filterPerHoldingReturnsByAccount, holdingsEmptyMessage } from "./viewAccounts";
 
 export type DashboardMetrics = {
 	prices?: Prices;
@@ -71,6 +72,8 @@ export type PortfolioElements = {
 	message: HTMLElement;
 	createButton: HTMLButtonElement;
 	onboarding: HTMLElement;
+	accountTabs: HTMLElement;
+	livePricesNote: HTMLElement;
 	overview: HTMLElement;
 	detailView: HTMLElement;
 	detailBack: HTMLButtonElement;
@@ -82,24 +85,16 @@ export type PortfolioElements = {
 	detailPricesSlot: HTMLElement;
 	holdingsList: HTMLElement;
 	holdingsEmptyHint: HTMLElement;
-	lookupSymbol: HTMLInputElement;
-	lookupButton: HTMLButtonElement;
-	lookupResult: HTMLElement;
-	buyForm: HTMLFormElement;
-	buySymbol: HTMLInputElement;
-	buySharesInput: HTMLInputElement;
-	buyPriceInput: HTMLInputElement;
-	buyCurrency: HTMLSelectElement;
-	buyAccount: HTMLSelectElement;
-	sellForm: HTMLFormElement;
-	sellAccount: HTMLSelectElement;
-	accountFilter: HTMLSelectElement;
-	sellSymbol: HTMLInputElement;
-	sellSharesInput: HTMLInputElement;
+	tradeForm: HTMLFormElement;
+	tradeSymbol: HTMLInputElement;
+	tradeSharesInput: HTMLInputElement;
+	tradePriceInput: HTMLInputElement;
+	tradeCurrency: HTMLSelectElement;
+	tradeAccount: HTMLSelectElement;
+	tradeBuyFields: HTMLElement;
+	tradeSubmit: HTMLButtonElement;
 	pricesDiv: HTMLElement;
 	fxRateInput: HTMLInputElement;
-	fetchLiveButton: HTMLButtonElement;
-	refreshButton: HTMLButtonElement;
 	heroTotalValue: HTMLElement;
 	heroTotalReturn: HTMLElement;
 	cardTotalValue: HTMLElement;
@@ -117,8 +112,6 @@ export type PortfolioElements = {
 	transactionsEmpty: HTMLElement;
 	tabBuy: HTMLButtonElement;
 	tabSell: HTMLButtonElement;
-	panelBuy: HTMLElement;
-	panelSell: HTMLElement;
 };
 
 function asButton(document: Document, id: string): HTMLButtonElement {
@@ -133,36 +126,28 @@ function queryTradeElements(
 	document: Document,
 ): Pick<
 	PortfolioElements,
-	| "buyForm"
-	| "buySymbol"
-	| "buySharesInput"
-	| "buyPriceInput"
-	| "buyCurrency"
-	| "buyAccount"
-	| "sellForm"
-	| "sellSymbol"
-	| "sellAccount"
-	| "sellSharesInput"
+	| "tradeForm"
+	| "tradeSymbol"
+	| "tradeSharesInput"
+	| "tradePriceInput"
+	| "tradeCurrency"
+	| "tradeAccount"
+	| "tradeBuyFields"
+	| "tradeSubmit"
 	| "tabBuy"
 	| "tabSell"
-	| "panelBuy"
-	| "panelSell"
 > {
 	return {
-		buyForm: requireElement(document, "buy-form") as HTMLFormElement,
-		buySymbol: asInput(document, "buy-symbol"),
-		buySharesInput: asInput(document, "buy-shares"),
-		buyPriceInput: asInput(document, "buy-price"),
-		buyCurrency: requireElement(document, "buy-currency") as HTMLSelectElement,
-		buyAccount: requireElement(document, "buy-account") as HTMLSelectElement,
-		sellForm: requireElement(document, "sell-form") as HTMLFormElement,
-		sellSymbol: asInput(document, "sell-symbol"),
-		sellAccount: requireElement(document, "sell-account") as HTMLSelectElement,
-		sellSharesInput: asInput(document, "sell-shares"),
+		tradeForm: requireElement(document, "trade-form") as HTMLFormElement,
+		tradeSymbol: asInput(document, "trade-symbol"),
+		tradeSharesInput: asInput(document, "trade-shares"),
+		tradePriceInput: asInput(document, "trade-price"),
+		tradeCurrency: requireElement(document, "trade-currency") as HTMLSelectElement,
+		tradeAccount: requireElement(document, "trade-account") as HTMLSelectElement,
+		tradeBuyFields: requireElement(document, "trade-buy-fields"),
+		tradeSubmit: asButton(document, "trade-submit"),
 		tabBuy: asButton(document, "tab-buy"),
 		tabSell: asButton(document, "tab-sell"),
-		panelBuy: requireElement(document, "panel-buy"),
-		panelSell: requireElement(document, "panel-sell"),
 	};
 }
 
@@ -198,17 +183,13 @@ function queryOverviewElements(
 		message: requireElement(document, "message"),
 		createButton: asButton(document, "create-portfolio"),
 		onboarding: requireElement(document, "onboarding"),
+		accountTabs: requireElement(document, "account-tabs"),
+		livePricesNote: requireElement(document, "live-prices-note"),
 		overview: requireElement(document, "overview"),
 		holdingsList: requireElement(document, "holdings"),
 		holdingsEmptyHint: requireElement(document, "holdings-empty-hint"),
-		lookupSymbol: asInput(document, "lookup-symbol"),
-		lookupButton: asButton(document, "lookup-holding"),
-		lookupResult: requireElement(document, "lookup-result"),
 		pricesDiv: requireElement(document, "prices"),
 		fxRateInput: asInput(document, "fx-rate"),
-		fetchLiveButton: asButton(document, "fetch-live-prices"),
-		refreshButton: asButton(document, "refresh-values"),
-		accountFilter: requireElement(document, "account-filter") as HTMLSelectElement,
 		heroTotalValue: requireElement(document, "hero-total-value"),
 		heroTotalReturn: requireElement(document, "hero-total-return"),
 		cardTotalValue: requireElement(document, "card-total-value"),
@@ -238,7 +219,7 @@ export function queryPortfolioElements(document: Document): PortfolioElements {
 function refreshSummary(el: PortfolioElements, metrics: DashboardMetrics): void {
 	if (metrics.totalValue === undefined) {
 		el.heroTotalValue.textContent = "—";
-		el.heroTotalReturn.textContent = "Enter prices or fetch live prices, then refresh values.";
+		el.heroTotalReturn.textContent = "Enter manual prices below or wait for live quotes.";
 		el.heroTotalReturn.className = "hero-return muted";
 		el.cardTotalValue.textContent = "—";
 		el.cardTotalReturn.textContent = "—";
@@ -257,6 +238,9 @@ function refreshSummary(el: PortfolioElements, metrics: DashboardMetrics): void 
 		el.heroTotalReturn.className = "hero-return " + returnTone(ret.dollarReturn);
 		el.cardTotalReturn.textContent = line;
 		el.cardTotalReturn.className = "summary-value " + returnTone(ret.dollarReturn);
+	} else {
+		el.heroTotalReturn.textContent = "—";
+		el.heroTotalReturn.className = "hero-return muted";
 	}
 	if (metrics.weights !== undefined) {
 		const top = largestHolding(metrics.weights);
@@ -295,13 +279,22 @@ export function refreshPortfolioDom(
 	transactions: TransactionData[],
 	metrics: DashboardMetrics,
 	fxRate?: number,
+	accountFilter?: Account,
 ): void {
+	const scopedHoldings = filterHoldingsByAccount(holdings, accountFilter);
+	const groupByAccount = accountFilter === undefined;
 	const metricsMap: Record<string, HoldingMetrics> = buildHoldingMetricsMap(holdings, metrics);
-	el.holdingsList.innerHTML = holdingsListHtml(holdings, metricsMap, fxRate);
-	el.holdingsEmptyHint.hidden = holdings.length > 0;
+	el.holdingsList.innerHTML = holdingsListHtml(scopedHoldings, metricsMap, fxRate, groupByAccount);
+	const showEmpty = scopedHoldings.length === 0;
+	el.holdingsEmptyHint.hidden = !showEmpty;
+	if (showEmpty) {
+		el.holdingsEmptyHint.textContent = holdingsEmptyMessage(accountFilter);
+	}
 	refreshSummary(el, metrics);
 	refreshAllocation(el, metrics);
-	el.perHoldingList.innerHTML = metrics.perHolding === undefined ? "" : perHoldingReturnsHtml(metrics.perHolding);
+	const perHolding =
+		metrics.perHolding === undefined ? undefined : filterPerHoldingReturnsByAccount(metrics.perHolding, accountFilter);
+	el.perHoldingList.innerHTML = perHolding === undefined ? "" : perHoldingReturnsHtml(perHolding);
 	el.transactionsList.innerHTML = transactionsCardsHtml(transactions);
 	el.transactionsEmpty.hidden = transactions.length > 0;
 	setLegacyMetricParas(el, metrics);
