@@ -1,14 +1,16 @@
 import type { Result } from "../result";
 
 export type {
+	Account,
 	Currency,
 	FetchLike,
 	HoldingData,
 	HoldingReturn,
-	HoldingReturnWithCurrency,
+	PerHoldingReturnData,
 	Prices,
 	TransactionData,
 } from "./apiTypes";
+export { holdingPositionKey } from "./apiTypes";
 
 import {
 	fieldsOf,
@@ -17,31 +19,35 @@ import {
 	postJson,
 	toHolding,
 	toHoldingReturnBody,
-	toHoldingReturns,
 	toList,
 	toNumberRecord,
+	toPerHoldingReturnList,
 	toTransaction,
 } from "./apiSupport";
 import type {
+	Account,
 	Currency,
 	FetchLike,
 	HoldingData,
 	HoldingReturn,
-	HoldingReturnWithCurrency,
+	PerHoldingReturnData,
 	Prices,
-	TransactionData,
 } from "./apiTypes";
 
-function pricesQuery(prices: Prices, fxRate?: number): string {
+function metricsQuery(prices: Prices, options?: { fxRate?: number; account?: Account }): string {
 	const params = new URLSearchParams(Object.entries(prices).map(([symbol, price]) => [symbol, String(price)]));
-	if (fxRate !== undefined) {
-		params.set("fxRate", String(fxRate));
+	if (options?.fxRate !== undefined) {
+		params.set("fxRate", String(options.fxRate));
+	}
+	if (options?.account !== undefined) {
+		params.set("account", options.account);
 	}
 	return params.toString();
 }
 
-export async function getHoldings(fetchLike: FetchLike): Promise<Result<HoldingData[], string>> {
-	const body = await getJson(fetchLike, "holdings");
+export async function getHoldings(fetchLike: FetchLike, account?: Account): Promise<Result<HoldingData[], string>> {
+	const suffix = account === undefined ? "" : "?account=" + encodeURIComponent(account);
+	const body = await getJson(fetchLike, "holdings" + suffix);
 	if (body.ok === false) {
 		return body;
 	}
@@ -52,15 +58,25 @@ export async function getHoldings(fetchLike: FetchLike): Promise<Result<HoldingD
 	return toList(fields.holdings, toHolding);
 }
 
-export async function getHolding(fetchLike: FetchLike, symbol: string): Promise<Result<HoldingData, string>> {
-	const body = await getJson(fetchLike, "holdings?symbol=" + encodeURIComponent(symbol));
+export async function getHolding(
+	fetchLike: FetchLike,
+	symbol: string,
+	account?: Account,
+): Promise<Result<HoldingData, string>> {
+	let url = "holdings?symbol=" + encodeURIComponent(symbol);
+	if (account !== undefined) {
+		url = url + "&account=" + encodeURIComponent(account);
+	}
+	const body = await getJson(fetchLike, url);
 	if (body.ok === false) {
 		return body;
 	}
 	return toHolding(body.value);
 }
 
-export async function getTransactions(fetchLike: FetchLike): Promise<Result<TransactionData[], string>> {
+export async function getTransactions(
+	fetchLike: FetchLike,
+): Promise<Result<import("./apiTypes").TransactionData[], string>> {
 	const body = await getJson(fetchLike, "transactions");
 	if (body.ok === false) {
 		return body;
@@ -72,8 +88,9 @@ export async function getTotalValue(
 	fetchLike: FetchLike,
 	prices: Prices,
 	fxRate?: number,
+	account?: Account,
 ): Promise<Result<number, string>> {
-	const body = await getJson(fetchLike, "value?" + pricesQuery(prices, fxRate));
+	const body = await getJson(fetchLike, "value?" + metricsQuery(prices, { fxRate, account }));
 	if (body.ok === false) {
 		return body;
 	}
@@ -88,8 +105,9 @@ export async function getWeights(
 	fetchLike: FetchLike,
 	prices: Prices,
 	fxRate?: number,
+	account?: Account,
 ): Promise<Result<Record<string, number>, string>> {
-	const body = await getJson(fetchLike, "weights?" + pricesQuery(prices, fxRate));
+	const body = await getJson(fetchLike, "weights?" + metricsQuery(prices, { fxRate, account }));
 	if (body.ok === false) {
 		return body;
 	}
@@ -104,8 +122,9 @@ export async function getPortfolioReturns(
 	fetchLike: FetchLike,
 	prices: Prices,
 	fxRate?: number,
+	account?: Account,
 ): Promise<Result<HoldingReturn, string>> {
-	const body = await getJson(fetchLike, "returns?" + pricesQuery(prices, fxRate));
+	const body = await getJson(fetchLike, "returns?" + metricsQuery(prices, { fxRate, account }));
 	if (body.ok === false) {
 		return body;
 	}
@@ -115,12 +134,12 @@ export async function getPortfolioReturns(
 export async function getPerHoldingReturns(
 	fetchLike: FetchLike,
 	prices: Prices,
-): Promise<Result<Record<string, HoldingReturnWithCurrency>, string>> {
-	const body = await getJson(fetchLike, "returns/per-holding?" + pricesQuery(prices));
+): Promise<Result<PerHoldingReturnData[], string>> {
+	const body = await getJson(fetchLike, "returns/per-holding?" + metricsQuery(prices));
 	if (body.ok === false) {
 		return body;
 	}
-	return toHoldingReturns(body.value);
+	return toPerHoldingReturnList(body.value);
 }
 
 export async function getLivePrices(fetchLike: FetchLike, symbols: string[]): Promise<Result<Prices, string>> {
@@ -139,7 +158,6 @@ export async function getLivePrices(fetchLike: FetchLike, symbols: string[]): Pr
 	return toNumberRecord(fields.prices);
 }
 
-/** Fetches the USD/CAD rate (CAD per 1 USD) when the quote service has USDCAD=X. */
 export async function getUsdCadRate(fetchLike: FetchLike): Promise<Result<number, string>> {
 	const quoted = await getLivePrices(fetchLike, ["USDCAD=X"]);
 	if (quoted.ok === false) {
@@ -170,8 +188,9 @@ export async function buyShares(
 	shares: number,
 	price: number,
 	currency: Currency,
+	account: Account,
 ): Promise<Result<HoldingData[], string>> {
-	const body = await postJson(fetchLike, "buy", { symbol, shares, price, currency });
+	const body = await postJson(fetchLike, "buy", { symbol, shares, price, currency, account });
 	if (body.ok === false) {
 		return body;
 	}
@@ -186,8 +205,9 @@ export async function sellShares(
 	fetchLike: FetchLike,
 	symbol: string,
 	shares: number,
+	account: Account,
 ): Promise<Result<HoldingData[], string>> {
-	const body = await postJson(fetchLike, "sell", { symbol, shares });
+	const body = await postJson(fetchLike, "sell", { symbol, shares, account });
 	if (body.ok === false) {
 		return body;
 	}

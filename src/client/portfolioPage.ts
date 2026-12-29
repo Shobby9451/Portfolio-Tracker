@@ -1,6 +1,6 @@
 import type { Result } from "../result";
-import type { Currency, FetchLike, HoldingData, Prices, TransactionData } from "./api";
-import { getUsdCadRate } from "./api";
+import type { Account, Currency, FetchLike, HoldingData, Prices, TransactionData } from "./api";
+import { getUsdCadRate, holdingPositionKey } from "./api";
 import {
 	type DashboardMetrics,
 	type PortfolioElements,
@@ -19,6 +19,7 @@ import {
 	sellAction,
 } from "./portfolioMutations";
 import {
+	accountLabel,
 	buildHoldingMetricsMap,
 	holdingDetailStatsHtml,
 	money,
@@ -34,6 +35,7 @@ export class PortfolioPage implements MutationHost {
 	public transactions: TransactionData[] = [];
 	public metrics: DashboardMetrics = {};
 	public selectedSymbol: string | null = null;
+	public selectedAccount: Account | null = null;
 	private detailPriceUnbind: (() => void) | null = null;
 
 	public constructor(document: Document, fetchLike: FetchLike) {
@@ -71,8 +73,20 @@ export class PortfolioPage implements MutationHost {
 		this.metrics = metrics;
 	}
 
-	public setSelectedSymbol(symbol: string | null): void {
+	public setSelectedHolding(symbol: string | null, account: Account | null): void {
 		this.selectedSymbol = symbol;
+		this.selectedAccount = account;
+	}
+
+	public readAccountFilter(): Account | undefined {
+		const raw = this.el.accountFilter.value;
+		if (raw === "") {
+			return undefined;
+		}
+		if (raw !== "TFSA" && raw !== "FHSA" && raw !== "NON_REGISTERED") {
+			return undefined;
+		}
+		return raw;
 	}
 
 	public showMessage(text: string): void {
@@ -104,9 +118,9 @@ export class PortfolioPage implements MutationHost {
 	}
 
 	public renderOverview(): void {
-		refreshPortfolioDom(this.el, this.holdings, this.transactions, this.metrics);
-		if (this.selectedSymbol !== null) {
-			this.renderHoldingDetail(this.selectedSymbol);
+		refreshPortfolioDom(this.el, this.holdings, this.transactions, this.metrics, this.readFxRate());
+		if (this.selectedSymbol !== null && this.selectedAccount !== null) {
+			this.renderHoldingDetail(this.selectedSymbol, this.selectedAccount);
 		}
 	}
 
@@ -161,6 +175,7 @@ export class PortfolioPage implements MutationHost {
 
 	public closeHoldingDetail(): void {
 		this.selectedSymbol = null;
+		this.selectedAccount = null;
 		this.el.detailView.hidden = true;
 		this.el.overview.hidden = false;
 		if (this.detailPriceUnbind !== null) {
@@ -179,21 +194,33 @@ export class PortfolioPage implements MutationHost {
 				this.showMessage('Currency must be "CAD" or "USD".');
 				return;
 			}
+			const account = this.el.buyAccount.value;
+			if (account !== "TFSA" && account !== "FHSA" && account !== "NON_REGISTERED") {
+				this.showMessage('Account must be "TFSA", "FHSA", or "NON_REGISTERED".');
+				return;
+			}
 			void buyAction(
 				this,
 				this.el.buySymbol.value.trim(),
 				Number(this.el.buySharesInput.value),
 				Number(this.el.buyPriceInput.value),
 				currency as Currency,
+				account as Account,
 			);
 		});
 		this.el.sellForm.addEventListener("submit", (event) => {
 			event.preventDefault();
-			void sellAction(this, this.el.sellSymbol.value.trim(), Number(this.el.sellSharesInput.value));
+			const account = this.el.sellAccount.value;
+			if (account !== "TFSA" && account !== "FHSA" && account !== "NON_REGISTERED") {
+				this.showMessage('Account must be "TFSA", "FHSA", or "NON_REGISTERED".');
+				return;
+			}
+			void sellAction(this, this.el.sellSymbol.value.trim(), Number(this.el.sellSharesInput.value), account as Account);
 		});
 		this.el.lookupButton.addEventListener("click", () => void lookupAction(this, this.el.lookupSymbol.value.trim()));
 		this.el.fetchLiveButton.addEventListener("click", () => void fetchLivePricesAction(this));
 		this.el.refreshButton.addEventListener("click", () => void refreshValuesAction(this));
+		this.el.accountFilter.addEventListener("change", () => void refreshValuesAction(this));
 		this.el.detailBack.addEventListener("click", () => this.closeHoldingDetail());
 		this.el.holdingsList.addEventListener("click", (event) => this.onHoldingsClick(event));
 		this.el.tabBuy.addEventListener("click", () => this.showTradeTab("buy"));
@@ -236,36 +263,39 @@ export class PortfolioPage implements MutationHost {
 		};
 	}
 
-	private openHoldingDetail(symbol: string): void {
-		this.selectedSymbol = symbol;
+	private openHoldingDetail(symbol: string, account: Account): void {
+		this.setSelectedHolding(symbol, account);
 		this.el.overview.hidden = true;
 		this.el.detailView.hidden = false;
-		this.renderHoldingDetail(symbol);
+		this.renderHoldingDetail(symbol, account);
 		this.renderDetailPriceInput(symbol);
 		this.el.detailBack.focus();
 	}
 
-	private renderHoldingDetail(symbol: string): void {
-		const holding = this.holdings.find((h) => h.symbol.toLowerCase() === symbol.toLowerCase());
+	private renderHoldingDetail(symbol: string, account: Account): void {
+		const holding = this.holdings.find((h) => h.symbol.toLowerCase() === symbol.toLowerCase() && h.account === account);
 		if (holding === undefined) {
 			this.closeHoldingDetail();
 			return;
 		}
-		this.el.detailSymbol.textContent = holding.symbol;
+		this.el.detailSymbol.textContent = `${holding.symbol} · ${accountLabel(holding.account)}`;
 		this.el.detailSubtitle.textContent = `${holding.shares} shares at ${money(holding.avgCostPerShare)} ${holding.currency} average cost`;
-		const metrics = buildHoldingMetricsMap(this.holdings, this.metrics)[holding.symbol];
+		const key = holdingPositionKey(holding.symbol, holding.account);
+		const metrics = buildHoldingMetricsMap(this.holdings, this.metrics)[key];
 		this.el.detailStats.innerHTML = holdingDetailStatsHtml(holding, metrics);
-		const txHtml = transactionsForSymbolHtml(this.transactions, holding.symbol);
+		const txHtml = transactionsForSymbolHtml(this.transactions, holding.symbol, holding.account);
 		this.el.detailTransactions.innerHTML = txHtml;
 		this.el.detailTransactionsEmpty.hidden = txHtml !== "";
 	}
 
 	private onHoldingsClick(event: Event): void {
-		const symbol = (event.target as HTMLElement | null)?.closest("[data-symbol]")?.getAttribute("data-symbol");
-		if (symbol === null || symbol === undefined) {
+		const row = (event.target as HTMLElement | null)?.closest("[data-symbol]");
+		const symbol = row?.getAttribute("data-symbol");
+		const account = row?.getAttribute("data-account") as Account | null;
+		if (symbol === null || symbol === undefined || account === null) {
 			return;
 		}
-		this.openHoldingDetail(symbol);
+		this.openHoldingDetail(symbol, account);
 	}
 
 	private async refreshAll(): Promise<void> {
