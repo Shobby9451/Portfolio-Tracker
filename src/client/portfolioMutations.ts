@@ -84,6 +84,11 @@ export async function afterPortfolioMutation(host: MutationHost): Promise<void> 
 	await refreshHoldings(host);
 	await refreshTransactions(host);
 	host.renderOverview();
+	if (host.holdings.length === 0) {
+		clearComputedDashboard(host.metrics);
+		host.renderOverview();
+		return;
+	}
 	const prices = host.readPrices();
 	if (prices.ok === false) {
 		clearComputedDashboard(host.metrics);
@@ -210,6 +215,12 @@ export async function fetchLivePricesAction(host: MutationHost): Promise<void> {
 }
 
 export async function refreshValuesAction(host: MutationHost): Promise<void> {
+	if (host.holdings.length === 0) {
+		clearComputedDashboard(host.metrics);
+		host.renderOverview();
+		host.clearMessage();
+		return;
+	}
 	const prices = host.readPrices();
 	if (prices.ok === false) {
 		clearComputedDashboard(host.metrics);

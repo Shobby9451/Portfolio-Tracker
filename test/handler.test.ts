@@ -611,6 +611,26 @@ describe("Account API", () => {
 		);
 	});
 
+	test("filtered-empty account returns zero value weights and returns", async () => {
+		const { service } = await serviceWithPortfolio();
+		await dispatch(routes, service, "POST", "/buy", {
+			symbol: "NVDA",
+			shares: 10,
+			price: 100,
+			currency: "CAD",
+			account: "TFSA",
+		});
+		const value = await dispatch(routes, service, "GET", "/value?NVDA=150&account=FHSA", undefined);
+		expect(value.status).toBe(200);
+		expect(value.body).toEqual({ totalValue: 0 });
+		const weights = await dispatch(routes, service, "GET", "/weights?NVDA=150&account=FHSA", undefined);
+		expect(weights.status).toBe(200);
+		expect(weights.body).toEqual({ weights: {} });
+		const returns = await dispatch(routes, service, "GET", "/returns?NVDA=150&account=FHSA", undefined);
+		expect(returns.status).toBe(200);
+		expect(returns.body).toEqual({ dollarReturn: 0, percentReturn: 0 });
+	});
+
 	test("holdings saved without account load as NON_REGISTERED", async () => {
 		const dir = await mkdtemp(join(tmpdir(), "portfolios-"));
 		const path = join(dir, "portfolios.json");

@@ -9,6 +9,7 @@ export type {
 } from "./portfolioTypes";
 export { holdingPositionKey, parseAccount, parseCurrency, unwrap } from "./portfolioTypes";
 
+import { amountToCad, resolveFxRate, scopeHoldings } from "./portfolioFx";
 import {
 	type Account,
 	type Currency,
@@ -20,32 +21,16 @@ import {
 	type Transaction,
 } from "./portfolioTypes";
 
-function resolveFxRate(holdings: Holding[], fxRate: number | undefined): Result<number, string> {
-	const needsFx = holdings.some((holding) => holding.currency === "USD");
-	if (!needsFx) {
-		return { ok: true, value: 1 };
-	}
-	if (fxRate === undefined) {
-		return { ok: false, error: "fxRate query parameter is required when the portfolio holds USD securities" };
-	}
-	if (Number.isFinite(fxRate) === false || fxRate <= 0) {
-		return { ok: false, error: "fxRate must be a positive number" };
-	}
-	return { ok: true, value: fxRate };
-}
-
-function amountToCad(amount: number, currency: Currency, fxRate: number): number {
-	const cad = currency === "USD" ? amount * fxRate : amount;
-	return Math.round(cad * 100) / 100;
-}
-
-function scopeHoldings(holdings: Holding[], account?: Account): Holding[] {
-	if (account === undefined) {
-		return holdings;
-	}
-	return holdings.filter((holding) => holding.account === account);
-}
-
+/**
+ * A holding of one stock in one account.
+ *
+ * INVARIANTS:
+ * - symbol is a non-empty string
+ * - shares is a positive number
+ * - avgCostPerShare is a positive number
+ * - currency is "CAD" or "USD"
+ * - account is "TFSA", "FHSA", or "NON_REGISTERED"
+ */
 export class Holding {
 	private _symbol: string;
 	private _shares: number;
@@ -99,6 +84,13 @@ export class Holding {
 	}
 }
 
+/**
+ * An investor's portfolio of holdings and transaction history.
+ *
+ * INVARIANTS:
+ * - Holdings satisfy Holding invariants
+ * - No duplicate symbol and account pairs
+ */
 export class Portfolio {
 	private _holdings: Holding[];
 	private _transactions: Transaction[];
@@ -224,6 +216,9 @@ export class Portfolio {
 	public getTotalValue(prices: Prices, fxRate?: number, account?: Account): Result<number, string> {
 		const active = scopeHoldings(this._holdings, account);
 		if (active.length === 0) {
+			if (account !== undefined) {
+				return { ok: true, value: 0 };
+			}
 			return { ok: false, error: "portfolio holdings cannot be empty" };
 		}
 		const fx = resolveFxRate(active, fxRate);
@@ -244,6 +239,9 @@ export class Portfolio {
 	public getWeights(prices: Prices, fxRate?: number, account?: Account): Result<Record<string, number>, string> {
 		const active = scopeHoldings(this._holdings, account);
 		if (active.length === 0) {
+			if (account !== undefined) {
+				return { ok: true, value: {} };
+			}
 			return { ok: false, error: "portfolio holdings cannot be empty" };
 		}
 		const total = this.getTotalValue(prices, fxRate, account);
@@ -266,6 +264,9 @@ export class Portfolio {
 	public getPortfolioReturns(prices: Prices, fxRate?: number, account?: Account): Result<HoldingReturn, string> {
 		const active = scopeHoldings(this._holdings, account);
 		if (active.length === 0) {
+			if (account !== undefined) {
+				return { ok: true, value: { dollarReturn: 0, percentReturn: 0 } };
+			}
 			return { ok: false, error: "portfolio holdings cannot be empty" };
 		}
 		const total = this.getTotalValue(prices, fxRate, account);

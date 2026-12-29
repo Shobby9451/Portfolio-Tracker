@@ -51,20 +51,20 @@ Returns one holding. If the symbol appears in more than one account, include `ac
 Total portfolio value in **CAD** (USD converted via `fxRate`). Optional `account` limits the calculation to one account.
 
 * Parameters: per-symbol price query params; optional `fxRate` (CAD per 1 USD, required when any included holding is USD); optional `account` (reserved key, same values as above).
-* Success: `200` with `{ totalValue: number }`.
-* Errors: `400` for price/`fxRate`/empty-scope problems; `404` without a portfolio.
+* Success: `200` with `{ totalValue: number }`. When `account` is set and that account has no holdings, `totalValue` is `0` (not an error).
+* Errors: `400` when the portfolio has no holdings and `account` is omitted, or for missing price / invalid `fxRate`; `404` without a portfolio.
 
 ### GET /weights
 
 Weights by position in **CAD**. Keys are `SYMBOL@ACCOUNT` (e.g. `NVDA@TFSA`). Optional `account` and `fxRate` as for `/value`.
 
-* Success: `200` with `{ weights: Record<string, number> }`.
+* Success: `200` with `{ weights: Record<string, number> }`. When `account` is set and that account has no holdings, `weights` is `{}`.
 
 ### GET /returns
 
 Portfolio return in **CAD** for the selected scope. Optional `account` and `fxRate` as for `/value`.
 
-* Success: `200` with `{ dollarReturn, percentReturn }`.
+* Success: `200` with `{ dollarReturn, percentReturn }`. When `account` is set and that account has no holdings, both return fields are `0`.
 
 ### GET /returns/per-holding
 

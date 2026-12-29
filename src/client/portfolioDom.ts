@@ -263,8 +263,17 @@ function refreshSummary(el: PortfolioElements, metrics: DashboardMetrics): void 
 		if (top !== undefined) {
 			el.cardConcentration.textContent = top.symbol;
 			el.cardConcentrationHint.textContent = (top.weight * 100).toFixed(1) + "% of portfolio value";
+		} else {
+			el.cardConcentration.textContent = "—";
+			el.cardConcentrationHint.textContent = "";
 		}
 	}
+}
+
+function setLegacyMetricParas(el: PortfolioElements, metrics: DashboardMetrics): void {
+	el.valuePara.textContent = metrics.totalValue === undefined ? "" : valueHtml(metrics.totalValue);
+	el.weightsPara.textContent = metrics.weights === undefined ? "" : weightsHtml(metrics.weights);
+	el.returnsPara.textContent = metrics.portfolioReturn === undefined ? "" : returnsHtml(metrics.portfolioReturn);
 }
 
 function refreshAllocation(el: PortfolioElements, metrics: DashboardMetrics): void {
@@ -295,13 +304,5 @@ export function refreshPortfolioDom(
 	el.perHoldingList.innerHTML = metrics.perHolding === undefined ? "" : perHoldingReturnsHtml(metrics.perHolding);
 	el.transactionsList.innerHTML = transactionsCardsHtml(transactions);
 	el.transactionsEmpty.hidden = transactions.length > 0;
-	if (metrics.totalValue !== undefined) {
-		el.valuePara.textContent = valueHtml(metrics.totalValue);
-	}
-	if (metrics.weights !== undefined) {
-		el.weightsPara.textContent = weightsHtml(metrics.weights);
-	}
-	if (metrics.portfolioReturn !== undefined) {
-		el.returnsPara.textContent = returnsHtml(metrics.portfolioReturn);
-	}
+	setLegacyMetricParas(el, metrics);
 }

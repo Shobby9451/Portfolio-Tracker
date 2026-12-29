@@ -486,4 +486,15 @@ describe("Account support", () => {
 			expect(all.value).toBe(tfsa.value + fhsa.value);
 		}
 	});
+
+	test("filtered-empty account returns zero metrics without error", () => {
+		const portfolio = new Portfolio([new Holding("NVDA", 10, 100, "CAD", "TFSA")]);
+		const prices: Prices = { NVDA: 150 };
+		expect(portfolio.getTotalValue(prices, undefined, "FHSA")).toEqual({ ok: true, value: 0 });
+		expect(portfolio.getWeights(prices, undefined, "FHSA")).toEqual({ ok: true, value: {} });
+		expect(portfolio.getPortfolioReturns(prices, undefined, "FHSA")).toEqual({
+			ok: true,
+			value: { dollarReturn: 0, percentReturn: 0 },
+		});
+	});
 });
