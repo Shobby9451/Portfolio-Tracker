@@ -155,7 +155,14 @@ export async function getLivePrices(fetchLike: FetchLike, symbols: string[]): Pr
 	if (fields === undefined) {
 		return { ok: false, error: "expected a prices response object" };
 	}
-	return toNumberRecord(fields.prices);
+	const parsed = toNumberRecord(fields.prices);
+	if (parsed.ok === false) {
+		return parsed;
+	}
+	if (Object.keys(parsed.value).length === 0) {
+		return { ok: false, error: "no live prices returned" };
+	}
+	return parsed;
 }
 
 export async function getUsdCadRate(fetchLike: FetchLike): Promise<Result<number, string>> {

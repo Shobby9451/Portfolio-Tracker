@@ -341,7 +341,7 @@ export async function getLivePrices(request: HttpRequest, _service: AppService):
 		.filter((part) => part !== "");
 	const fetched = await fetchLivePrices(symbols);
 	if (fetched.ok === false) {
-		return fail(502, fetched.error);
+		return fail(400, fetched.error);
 	}
-	return respond(200, { prices: fetched.value });
+	return respond(200, fetched.value);
 }

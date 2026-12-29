@@ -163,6 +163,14 @@ export async function afterPortfolioMutation(host: MutationHost): Promise<void> 
 export async function createPortfolioAction(host: MutationHost): Promise<void> {
 	const result = await createPortfolio(host.fetchLike);
 	if (result.ok === false) {
+		if (result.error.includes("already exists")) {
+			host.clearMessage();
+			await refreshHoldings(host);
+			await refreshTransactions(host);
+			host.renderOverview();
+			await refreshDashboardAfterDataChange(host);
+			return;
+		}
 		host.showMessage(result.error);
 		return;
 	}
