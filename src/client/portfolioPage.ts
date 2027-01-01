@@ -1,12 +1,17 @@
 import type { Result } from "../result";
-import type { Account, Currency, FetchLike, HoldingData, Prices, TransactionData } from "./api";
-import { getUsdCadRate, holdingPositionKey } from "./api";
+import type { Account, FetchLike, HoldingData, Prices, TransactionData } from "./api";
+import { getUsdCadRate } from "./api";
 import {
 	type DashboardMetrics,
 	type PortfolioElements,
 	queryPortfolioElements,
 	refreshPortfolioDom,
 } from "./portfolioDom";
+import {
+	onHoldingsClick as handleHoldingsClick,
+	renderDetailPriceInput,
+	renderHoldingDetail,
+} from "./portfolioHoldingDetail";
 import {
 	type MutationHost,
 	recalculateDashboard,
@@ -15,15 +20,9 @@ import {
 	refreshTransactions,
 } from "./portfolioMutations";
 import { bindPortfolioPageEvents } from "./portfolioPageBind";
-import {
-	accountLabel,
-	buildHoldingMetricsMap,
-	holdingDetailStatsHtml,
-	money,
-	priceFieldHtml,
-	pricesHtml,
-	transactionsForSymbolHtml,
-} from "./view";
+import { PortfolioRefreshState } from "./portfolioRefreshState";
+import { startAutoPriceRefresh } from "./priceRefreshSchedule";
+import { pricesHtml } from "./view";
 import { parseAccountTabValue } from "./viewAccounts";
 
 export class PortfolioPage implements MutationHost {
@@ -34,8 +33,10 @@ export class PortfolioPage implements MutationHost {
 	public metrics: DashboardMetrics = {};
 	public selectedSymbol: string | null = null;
 	public selectedAccount: Account | null = null;
+	private readonly refreshState = new PortfolioRefreshState();
 	private detailPriceUnbind: (() => void) | null = null;
 	private tradeMode: "buy" | "sell" = "buy";
+	private stopPriceRefresh: (() => void) | null = null;
 
 	public constructor(document: Document, fetchLike: FetchLike) {
 		this.fetchLike = fetchLike;
@@ -52,6 +53,7 @@ export class PortfolioPage implements MutationHost {
 		await this.refreshAll();
 		await this.tryPrefillFxRate();
 		await refreshDashboardAfterDataChange(this);
+		this.stopPriceRefresh = startAutoPriceRefresh(this, this.el.overview.ownerDocument).stop;
 	}
 
 	public readFxRate(): number | undefined {
@@ -90,6 +92,62 @@ export class PortfolioPage implements MutationHost {
 		}
 		this.el.livePricesNote.textContent = message;
 		this.el.livePricesNote.hidden = false;
+	}
+
+	public setPricesUpdatedLabel(text: string | null): void {
+		if (text === null) {
+			this.el.pricesUpdated.hidden = true;
+			return;
+		}
+		this.el.pricesUpdated.textContent = text;
+		this.el.pricesUpdated.hidden = false;
+	}
+
+	public getLastPriceFetchAt(): number | null {
+		return this.refreshState.getLastPriceFetchAt();
+	}
+
+	public setLastPriceFetchAt(ms: number): void {
+		this.refreshState.setLastPriceFetchAt(ms);
+	}
+
+	public isTradeInProgress(): boolean {
+		return this.refreshState.isTradeInProgress();
+	}
+
+	public beginTrade(): void {
+		this.refreshState.beginTrade();
+	}
+
+	public endTrade(): void {
+		this.refreshState.endTrade();
+	}
+
+	public markManualPrice(symbol: string): void {
+		this.refreshState.markManualPrice(symbol);
+	}
+
+	public isManualPrice(symbol: string): boolean {
+		return this.refreshState.isManualPrice(symbol);
+	}
+
+	public markManualFxRate(): void {
+		this.refreshState.markManualFxRate();
+	}
+
+	public isManualFxRate(): boolean {
+		return this.refreshState.isManualFxRate();
+	}
+
+	public unbindDetailPriceInput(): void {
+		if (this.detailPriceUnbind !== null) {
+			this.detailPriceUnbind();
+			this.detailPriceUnbind = null;
+		}
+	}
+
+	public setDetailPriceUnbind(unbind: () => void): void {
+		this.detailPriceUnbind = unbind;
 	}
 
 	public readAccountFilter(): Account | undefined {
@@ -136,7 +194,7 @@ export class PortfolioPage implements MutationHost {
 			this.readAccountFilter(),
 		);
 		if (this.selectedSymbol !== null && this.selectedAccount !== null) {
-			this.renderHoldingDetail(this.selectedSymbol, this.selectedAccount);
+			renderHoldingDetail(this, this.selectedSymbol, this.selectedAccount);
 		}
 	}
 
@@ -185,7 +243,7 @@ export class PortfolioPage implements MutationHost {
 			}
 		}
 		if (this.selectedSymbol !== null) {
-			this.renderDetailPriceInput(this.selectedSymbol);
+			renderDetailPriceInput(this, this.selectedSymbol);
 		}
 	}
 
@@ -194,10 +252,7 @@ export class PortfolioPage implements MutationHost {
 		this.selectedAccount = null;
 		this.el.detailView.hidden = true;
 		this.el.overview.hidden = false;
-		if (this.detailPriceUnbind !== null) {
-			this.detailPriceUnbind();
-			this.detailPriceUnbind = null;
-		}
+		this.unbindDetailPriceInput();
 		this.el.detailPricesSlot.innerHTML = "";
 	}
 
@@ -229,70 +284,8 @@ export class PortfolioPage implements MutationHost {
 		this.el.tradeSubmit.textContent = buyActive ? "Buy shares" : "Sell shares";
 	}
 
-	private bindDetailPriceRecalc(detailInput: HTMLInputElement, mainInput: HTMLInputElement): void {
-		const onDetailInput = (): void => {
-			mainInput.value = detailInput.value;
-			void recalculateDashboard(this, false);
-		};
-		detailInput.addEventListener("input", onDetailInput);
-		this.detailPriceUnbind = (): void => {
-			detailInput.removeEventListener("input", onDetailInput);
-		};
-	}
-
-	private renderDetailPriceInput(symbol: string): void {
-		if (this.detailPriceUnbind !== null) {
-			this.detailPriceUnbind();
-			this.detailPriceUnbind = null;
-		}
-		const holding = this.holdings.find((h) => h.symbol.toLowerCase() === symbol.toLowerCase());
-		if (holding === undefined) {
-			this.el.detailPricesSlot.innerHTML = "";
-			return;
-		}
-		this.el.detailPricesSlot.innerHTML = "<h3>Current price</h3>" + priceFieldHtml(holding);
-		const detailInput = this.el.detailPricesSlot.querySelector("input[data-symbol]") as HTMLInputElement | null;
-		const mainInput = this.overviewPriceInput(symbol);
-		if (detailInput === null || mainInput === null) {
-			return;
-		}
-		detailInput.value = mainInput.value;
-		this.bindDetailPriceRecalc(detailInput, mainInput);
-	}
-
-	private openHoldingDetail(symbol: string, account: Account): void {
-		this.setSelectedHolding(symbol, account);
-		this.el.overview.hidden = true;
-		this.el.detailView.hidden = false;
-		this.renderHoldingDetail(symbol, account);
-		this.renderDetailPriceInput(symbol);
-		this.el.detailBack.focus();
-	}
-
-	private renderHoldingDetail(symbol: string, account: Account): void {
-		const holding = this.holdings.find((h) => h.symbol.toLowerCase() === symbol.toLowerCase() && h.account === account);
-		if (holding === undefined) {
-			this.closeHoldingDetail();
-			return;
-		}
-		this.el.detailSymbol.textContent = `${holding.symbol} · ${accountLabel(holding.account)}`;
-		this.el.detailSubtitle.textContent = `${holding.shares} shares at ${money(holding.avgCostPerShare)} ${holding.currency} average cost`;
-		const key = holdingPositionKey(holding.symbol, holding.account);
-		const metrics = buildHoldingMetricsMap(this.holdings, this.metrics)[key];
-		this.el.detailStats.innerHTML = holdingDetailStatsHtml(holding, metrics);
-		const txHtml = transactionsForSymbolHtml(this.transactions, holding.symbol, holding.account);
-		this.el.detailTransactions.innerHTML = txHtml;
-		this.el.detailTransactionsEmpty.hidden = txHtml !== "";
-	}
-
 	public onHoldingsClick(event: Event): void {
-		const row = (event.target as HTMLElement | null)?.closest("[data-symbol]");
-		const symbol = row?.getAttribute("data-symbol");
-		const account = row?.getAttribute("data-account") as Account | null;
-		if (symbol === null || symbol === undefined || account === null) {
-			return;
-		}
-		this.openHoldingDetail(symbol, account);
+		handleHoldingsClick(this, event);
 	}
 
 	private async refreshAll(): Promise<void> {

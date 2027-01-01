@@ -34,8 +34,18 @@ export function bindPortfolioPageEvents(page: PortfolioPageHost): void {
 		page.syncTradeAccountFromTab();
 		void recalculateDashboard(page, false);
 	});
-	el.fxRateInput.addEventListener("input", () => void recalculateDashboard(page, false));
-	el.pricesDiv.addEventListener("input", () => void recalculateDashboard(page, false));
+	el.fxRateInput.addEventListener("input", () => {
+		page.markManualFxRate();
+		void recalculateDashboard(page, false);
+	});
+	el.pricesDiv.addEventListener("input", (event) => {
+		const input = event.target as HTMLInputElement;
+		const symbol = input.dataset.symbol;
+		if (symbol !== undefined) {
+			page.markManualPrice(symbol);
+		}
+		void recalculateDashboard(page, false);
+	});
 	el.detailBack.addEventListener("click", () => page.closeHoldingDetail());
 	el.holdingsList.addEventListener("click", (event) => page.onHoldingsClick(event));
 	el.tabBuy.addEventListener("click", () => page.setTradeMode("buy"));
