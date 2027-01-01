@@ -77,7 +77,12 @@ describe("computePortfolioHistory", () => {
 			["2024-01-04", 1],
 			["2024-01-05", 1],
 		]);
-		const result = computePortfolioHistory([{ symbol: "ETF", shares: 1, currency: "CAD" }], new Map([["ETF", prices]]), fx, bench);
+		const result = computePortfolioHistory(
+			[{ symbol: "ETF", shares: 1, currency: "CAD" }],
+			new Map([["ETF", prices]]),
+			fx,
+			bench,
+		);
 		expect(result.ok).toBe(true);
 		if (result.ok === false) {
 			return;

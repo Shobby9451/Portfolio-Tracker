@@ -28,6 +28,13 @@ export function queryHistoryElements(document: Document): HistoryElements {
 	};
 }
 
+function clearHistoryNotes(elements: HistoryElements): void {
+	elements.explanation.textContent = "";
+	elements.dividendsNote.textContent = "";
+	elements.chartNote.hidden = true;
+	elements.chartNote.textContent = "";
+}
+
 export function setHistoryRangeActive(elements: HistoryElements, range: HistoryRange): void {
 	for (const button of elements.rangeGroup.querySelectorAll("[data-range]")) {
 		const el = button as HTMLButtonElement;
@@ -38,6 +45,7 @@ export function setHistoryRangeActive(elements: HistoryElements, range: HistoryR
 }
 
 export function renderHistoryLoading(elements: HistoryElements): void {
+	clearHistoryNotes(elements);
 	elements.status.textContent = "Loading history…";
 	elements.chartWrap.innerHTML = "";
 	elements.statsGrid.innerHTML = "";
@@ -45,6 +53,7 @@ export function renderHistoryLoading(elements: HistoryElements): void {
 }
 
 export function renderHistoryError(elements: HistoryElements, message: string): void {
+	clearHistoryNotes(elements);
 	elements.status.textContent = message;
 	elements.chartWrap.innerHTML = "";
 	elements.statsGrid.innerHTML = "";
@@ -62,14 +71,20 @@ export function renderHistoryData(elements: HistoryElements, data: PortfolioHist
 		elements.chartNote.hidden = false;
 		elements.chartNote.textContent = data.chartStartNote;
 	}
-	elements.chartWrap.innerHTML = historyChartSvg(data.portfolioValues, data.benchmarkValues, data.benchmark);
+	elements.chartWrap.innerHTML = historyChartSvg(
+		data.dates,
+		data.portfolioValues,
+		data.benchmarkValues,
+		data.benchmark,
+	);
 	elements.statsGrid.innerHTML = historyStatsHtml(data.stats);
 	elements.contributions.innerHTML = historyContributionsTableHtml(data.holdings);
 	setHistoryRangeActive(elements, data.range);
 }
 
-export function renderHistoryEmpty(elements: HistoryElements): void {
-	elements.status.textContent = "Add holdings to see hypothetical history.";
+export function renderHistoryEmpty(elements: HistoryElements, message?: string): void {
+	clearHistoryNotes(elements);
+	elements.status.textContent = message ?? "Add holdings to see hypothetical history.";
 	elements.chartWrap.innerHTML = "";
 	elements.statsGrid.innerHTML = "";
 	elements.contributions.innerHTML = "";

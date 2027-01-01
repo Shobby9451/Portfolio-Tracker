@@ -14,24 +14,39 @@ export type HistoryHost = {
 	history: HistoryElements;
 	historySnapshot: PortfolioHistoryData | null;
 	historyRange: HistoryRange;
-	holdingsCount: number;
+	holdingsInScopeCount: number;
 	readAccountFilter(): Account | undefined;
 	setHistorySnapshot(snapshot: PortfolioHistoryData | null): void;
 	setHistoryRange(range: HistoryRange): void;
+	beginHistoryRefresh(): number;
+	isCurrentHistoryRefresh(requestId: number): boolean;
 };
 
+function isEmptyScopeError(error: string): boolean {
+	return error.includes("no holdings in selected scope");
+}
+
 export async function refreshPortfolioHistory(host: HistoryHost): Promise<void> {
-	if (host.holdingsCount === 0) {
+	if (host.holdingsInScopeCount === 0) {
 		host.setHistorySnapshot(null);
-		renderHistoryEmpty(host.history);
+		renderHistoryEmpty(host.history, "No holdings in this account to chart.");
 		return;
 	}
+	const requestId = host.beginHistoryRefresh();
 	renderHistoryLoading(host.history);
 	const result = await getPortfolioHistory(host.fetchLike, host.historyRange, host.readAccountFilter());
+	if (host.isCurrentHistoryRefresh(requestId) === false) {
+		return;
+	}
 	if (result.ok === false) {
 		if (result.error.includes("no portfolio")) {
 			host.setHistorySnapshot(null);
 			renderHistoryEmpty(host.history);
+			return;
+		}
+		if (isEmptyScopeError(result.error)) {
+			host.setHistorySnapshot(null);
+			renderHistoryEmpty(host.history, "No holdings in this account to chart.");
 			return;
 		}
 		renderHistoryError(host.history, result.error);

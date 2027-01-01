@@ -57,12 +57,18 @@ function historyHostLikePage(): {
 		},
 		historySnapshot: null,
 		historyRange: "1Y",
-		holdingsCount: 1,
+		holdingsInScopeCount: 1,
 		readAccountFilter: () => undefined,
 		setHistorySnapshot(snapshot: PortfolioHistoryData | null): void {
 			setHistorySnapshotState(this as unknown as Parameters<typeof setHistorySnapshotState>[0], snapshot);
 		},
 		setHistoryRange(): void {},
+		beginHistoryRefresh(): number {
+			return 1;
+		},
+		isCurrentHistoryRefresh(): boolean {
+			return true;
+		},
 	};
 	return { host, chartWrap, statsGrid, contributions };
 }
@@ -76,6 +82,50 @@ describe("history card client wiring", () => {
 		expect(chartWrap.innerHTML).toContain("history-line-portfolio");
 		expect(statsGrid.innerHTML).toContain("Total return");
 		expect(contributions.innerHTML).toContain("VCN.TO");
+	});
+
+	test("stale history refresh does not overwrite a newer response", async () => {
+		let resolveFirst: ((response: Response) => void) | undefined;
+		let resolveSecond: ((response: Response) => void) | undefined;
+		let call = 0;
+		const slowBody = JSON.stringify({
+			...sampleHistory,
+			stats: { ...sampleHistory.stats, totalReturnPct: 1 },
+		});
+		const fastBody = JSON.stringify({
+			...sampleHistory,
+			stats: { ...sampleHistory.stats, totalReturnPct: 99 },
+		});
+		let refreshId = 0;
+		const host: HistoryHost = {
+			...(historyHostLikePage().host as HistoryHost),
+			beginHistoryRefresh(): number {
+				refreshId = refreshId + 1;
+				return refreshId;
+			},
+			isCurrentHistoryRefresh(requestId: number): boolean {
+				return requestId === refreshId;
+			},
+			fetchLike: (): Promise<Response> => {
+				call = call + 1;
+				if (call === 1) {
+					return new Promise((resolve) => {
+						resolveFirst = resolve;
+					});
+				}
+				return new Promise((resolve) => {
+					resolveSecond = resolve;
+				});
+			},
+		};
+		const first = refreshPortfolioHistory(host);
+		const second = refreshPortfolioHistory(host);
+		resolveSecond?.(new Response(fastBody, { status: 200, headers: { "Content-Type": "application/json" } }));
+		await second;
+		expect(host.historySnapshot?.stats.totalReturnPct).toBe(99);
+		resolveFirst?.(new Response(slowBody, { status: 200, headers: { "Content-Type": "application/json" } }));
+		await first;
+		expect(host.historySnapshot?.stats.totalReturnPct).toBe(99);
 	});
 
 	test("renderHistoryData uses the hypothetical heading copy", () => {

@@ -1,7 +1,8 @@
-import { yahooChartRangeParam, type HistoryRange } from "../historyRange";
+import { type HistoryRange, yahooChartRangeParam } from "../historyRange";
 import type { HistoryPoint } from "../historyTypes";
 import type { Result } from "../result";
-import { isYahooOnCooldown, registerYahooHttp429, type QuoteFetch } from "./priceProviders";
+import { isYahooOnCooldown, type QuoteFetch, registerYahooHttp429 } from "./priceProviders";
+import { parseYahooHistoryChartBody } from "./yahooHistoryParse";
 
 export type { HistoryPoint } from "../historyTypes";
 
@@ -22,63 +23,12 @@ export function clearHistoryCacheForTests(): void {
 function chartHistoryUrl(symbol: string, range: HistoryRange): string {
 	const encoded = encodeURIComponent(symbol);
 	return (
-		"https://query1.finance.yahoo.com/v8/finance/chart/" +
-		encoded +
-		"?interval=1d&range=" +
-		yahooChartRangeParam(range)
+		"https://query1.finance.yahoo.com/v8/finance/chart/" + encoded + "?interval=1d&range=" + yahooChartRangeParam(range)
 	);
 }
 
-function utcDateFromUnix(seconds: number): string {
-	const date = new Date(seconds * 1000);
-	const year = date.getUTCFullYear();
-	const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-	const day = String(date.getUTCDate()).padStart(2, "0");
-	return `${year}-${month}-${day}`;
-}
-
 export function parseYahooHistoryChart(body: unknown, symbol: string): Result<HistoryPoint[], string> {
-	if (typeof body !== "object" || body === null) {
-		return { ok: false, error: "invalid history response for " + symbol };
-	}
-	const chart = (body as { chart?: unknown }).chart;
-	if (typeof chart !== "object" || chart === null) {
-		return { ok: false, error: "invalid history response for " + symbol };
-	}
-	const results = (chart as { result?: unknown }).result;
-	if (!Array.isArray(results) || results.length === 0) {
-		return { ok: false, error: "no history data for " + symbol };
-	}
-	const first = results[0];
-	if (typeof first !== "object" || first === null) {
-		return { ok: false, error: "invalid history data for " + symbol };
-	}
-	const timestamps = (first as { timestamp?: unknown }).timestamp;
-	const indicators = (first as { indicators?: unknown }).indicators;
-	if (!Array.isArray(timestamps) || typeof indicators !== "object" || indicators === null) {
-		return { ok: false, error: "missing timestamps for " + symbol };
-	}
-	const adjclose = (indicators as { adjclose?: unknown }).adjclose;
-	if (!Array.isArray(adjclose) || adjclose.length === 0) {
-		return { ok: false, error: "missing adjusted close for " + symbol };
-	}
-	const values = (adjclose[0] as { adjclose?: unknown }).adjclose;
-	if (!Array.isArray(values)) {
-		return { ok: false, error: "invalid adjusted close for " + symbol };
-	}
-	const points: HistoryPoint[] = [];
-	for (let i = 0; i < timestamps.length; i = i + 1) {
-		const ts = timestamps[i];
-		const price = values[i];
-		if (typeof ts !== "number" || typeof price !== "number" || Number.isFinite(price) === false || price <= 0) {
-			continue;
-		}
-		points.push({ date: utcDateFromUnix(ts), adjClose: price });
-	}
-	if (points.length === 0) {
-		return { ok: false, error: "no usable adjusted close for " + symbol };
-	}
-	return { ok: true, value: points };
+	return parseYahooHistoryChartBody(body, symbol);
 }
 
 async function fetchYahooHistoryUncached(

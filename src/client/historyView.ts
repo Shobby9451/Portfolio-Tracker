@@ -35,7 +35,20 @@ function linePath(values: number[], min: number, span: number): string {
 	return parts.join(" ");
 }
 
-export function historyChartSvg(portfolioValues: number[], benchmarkValues: number[], benchmarkSymbol: string): string {
+function formatAxisDate(iso: string): string {
+	const parts = iso.split("-");
+	if (parts.length !== 3) {
+		return iso;
+	}
+	return `${parts[1]}/${parts[2]}/${parts[0].slice(2)}`;
+}
+
+export function historyChartSvg(
+	dates: string[],
+	portfolioValues: number[],
+	benchmarkValues: number[],
+	benchmarkSymbol: string,
+): string {
 	const all = portfolioValues.concat(benchmarkValues);
 	let min = all[0];
 	let max = all[0];
@@ -50,11 +63,16 @@ export function historyChartSvg(portfolioValues: number[], benchmarkValues: numb
 	const span = max - min || 1;
 	const portfolioPath = linePath(portfolioValues, min, span);
 	const benchmarkPath = linePath(benchmarkValues, min, span);
+	const startDate = dates.length > 0 ? dates[0] : "";
+	const endDate = dates.length > 0 ? dates[dates.length - 1] : "";
+	const plotBottom = CHART_HEIGHT - PAD_BOTTOM;
 	return (
 		`<svg class="history-chart" viewBox="0 0 ${CHART_WIDTH} ${CHART_HEIGHT}" role="img" aria-label="Hypothetical portfolio value versus benchmark">` +
-		`<line x1="${PAD_LEFT}" y1="${CHART_HEIGHT - PAD_BOTTOM}" x2="${CHART_WIDTH - PAD_RIGHT}" y2="${CHART_HEIGHT - PAD_BOTTOM}" class="history-axis"/>` +
-		`<text x="${PAD_LEFT}" y="${CHART_HEIGHT - 6}" class="history-axis-label">${escapeHtml(formatCad(min))}</text>` +
-		`<text x="${CHART_WIDTH - PAD_RIGHT}" y="${CHART_HEIGHT - 6}" text-anchor="end" class="history-axis-label">${escapeHtml(formatCad(max))}</text>` +
+		`<line x1="${PAD_LEFT}" y1="${plotBottom}" x2="${CHART_WIDTH - PAD_RIGHT}" y2="${plotBottom}" class="history-axis"/>` +
+		`<text x="${PAD_LEFT}" y="${PAD_TOP + 10}" class="history-axis-label">${escapeHtml(formatCad(max))}</text>` +
+		`<text x="${PAD_LEFT}" y="${plotBottom - 4}" class="history-axis-label">${escapeHtml(formatCad(min))}</text>` +
+		`<text x="${PAD_LEFT}" y="${CHART_HEIGHT - 4}" class="history-axis-label">${escapeHtml(formatAxisDate(startDate))}</text>` +
+		`<text x="${CHART_WIDTH - PAD_RIGHT}" y="${CHART_HEIGHT - 4}" text-anchor="end" class="history-axis-label">${escapeHtml(formatAxisDate(endDate))}</text>` +
 		`<path d="${portfolioPath}" class="history-line-portfolio" fill="none" stroke-width="2"/>` +
 		`<path d="${benchmarkPath}" class="history-line-benchmark" fill="none" stroke-width="2" stroke-dasharray="6 4"/>` +
 		`<text x="${CHART_WIDTH - PAD_RIGHT}" y="${PAD_TOP + 12}" text-anchor="end" class="history-legend">` +

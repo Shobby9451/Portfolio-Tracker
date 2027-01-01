@@ -1,7 +1,6 @@
 import type { HistoryRange } from "../historyRange";
 import type { Result } from "../result";
 import type { Account, FetchLike, HoldingData, Prices, TransactionData } from "./api";
-import { getUsdCadRate } from "./api";
 import type { ContributionRoomData } from "./contributionApi";
 import { type ContributionRoomElements, queryContributionElements } from "./contributionRoomDom";
 import type { PortfolioHistoryData } from "./historyApi";
@@ -19,26 +18,29 @@ import {
 	renderDetailPriceInput,
 	renderHoldingDetail,
 } from "./portfolioHoldingDetail";
-import {
-	type MutationHost,
-	recalculateDashboard,
-	refreshDashboardAfterDataChange,
-	refreshHoldings,
-	refreshTransactions,
-} from "./portfolioMutations";
+import type { MutationHost } from "./portfolioMutations";
 import { bindPortfolioPageEvents } from "./portfolioPageBind";
+import { startPortfolioPage } from "./portfolioPageBootstrap";
 import {
 	type ContributionPageSlice,
 	reloadContributionRoom,
 	setContributionRoomState,
 } from "./portfolioPageContribution";
 import {
+	beginHistoryRefreshFor,
 	type HistoryPageSlice,
+	holdingsInHistoryScope,
+	isHistoryRefreshCurrentFor,
 	reloadPortfolioHistory,
 	setHistoryRangeState,
 	setHistorySnapshotState,
 } from "./portfolioPageHistory";
 import { setPortfolioSectionsVisible as applyPortfolioSectionVisibility } from "./portfolioPageSections";
+import {
+	applyTradeMode,
+	selectAccountTab,
+	syncTradeAccountFromTab as syncTradeAccountSelect,
+} from "./portfolioPageTradeUi";
 import { PortfolioRefreshState } from "./portfolioRefreshState";
 import { startAutoPriceRefresh } from "./priceRefreshSchedule";
 import { pricesHtml } from "./view";
@@ -78,9 +80,7 @@ export class PortfolioPage implements MutationHost, ContributionPageSlice, Histo
 		bindContributionEvents(this);
 		bindHistoryEvents(this);
 		this.setTradeMode("buy");
-		await this.refreshAll();
-		await this.tryPrefillFxRate();
-		await refreshDashboardAfterDataChange(this);
+		await startPortfolioPage(this);
 		this.stopPriceRefresh = startAutoPriceRefresh(this, this.el.overview.ownerDocument).stop;
 	}
 
@@ -121,8 +121,16 @@ export class PortfolioPage implements MutationHost, ContributionPageSlice, Histo
 		return reloadContributionRoom(this);
 	}
 
-	public get holdingsCount(): number {
-		return this.holdings.length;
+	public get holdingsInScopeCount(): number {
+		return holdingsInHistoryScope(this.holdings, this.readAccountFilter());
+	}
+
+	public beginHistoryRefresh(): number {
+		return beginHistoryRefreshFor(this);
+	}
+
+	public isCurrentHistoryRefresh(requestId: number): boolean {
+		return isHistoryRefreshCurrentFor(this, requestId);
 	}
 
 	public setHistorySnapshot(snapshot: PortfolioHistoryData | null): void {
@@ -286,59 +294,19 @@ export class PortfolioPage implements MutationHost, ContributionPageSlice, Histo
 	}
 
 	public selectAccountTab(tab: HTMLButtonElement): void {
-		for (const button of this.el.accountTabs.querySelectorAll(".account-tab")) {
-			const el = button as HTMLButtonElement;
-			const selected = el === tab;
-			el.classList.toggle("is-active", selected);
-			el.setAttribute("aria-selected", String(selected));
-		}
+		selectAccountTab(this.el, tab);
 	}
 
 	public syncTradeAccountFromTab(): void {
-		const filter = this.readAccountFilter();
-		if (filter !== undefined) {
-			this.el.tradeAccount.value = filter;
-		}
+		syncTradeAccountSelect(this.el, this.readAccountFilter());
 	}
 
 	public setTradeMode(mode: "buy" | "sell"): void {
 		this.tradeMode = mode;
-		const buyActive = mode === "buy";
-		this.el.tabBuy.classList.toggle("is-active", buyActive);
-		this.el.tabSell.classList.toggle("is-active", !buyActive);
-		this.el.tabBuy.setAttribute("aria-selected", String(buyActive));
-		this.el.tabSell.setAttribute("aria-selected", String(!buyActive));
-		this.el.tradeBuyFields.hidden = !buyActive;
-		this.el.tradePriceInput.required = buyActive;
-		this.el.tradeSubmit.textContent = buyActive ? "Buy shares" : "Sell shares";
+		applyTradeMode(this.el, mode);
 	}
 
 	public onHoldingsClick(event: Event): void {
 		handleHoldingsClick(this, event);
 	}
-
-	private async refreshAll(): Promise<void> {
-		await refreshHoldings(this);
-		await refreshTransactions(this);
-		await this.refreshContributionRoom();
-		await this.refreshPortfolioHistory();
-		this.syncTradeAccountFromTab();
-		this.renderOverview();
-	}
-
-	private async tryPrefillFxRate(): Promise<void> {
-		if (this.el.fxRateInput.value.trim() !== "") {
-			return;
-		}
-		const rate = await getUsdCadRate(this.fetchLike);
-		if (rate.ok === true) {
-			this.el.fxRateInput.value = String(rate.value);
-		}
-	}
-}
-
-export function wire(document: Document, fetchLike: FetchLike): PortfolioPage {
-	const page = new PortfolioPage(document, fetchLike);
-	void page.start();
-	return page;
 }

@@ -1,4 +1,5 @@
 import type { HistoryRange } from "../historyRange";
+import { setHistoryRangeActive } from "./historyDom";
 import type { HistoryHost } from "./portfolioHistoryClient";
 import { refreshPortfolioHistory } from "./portfolioHistoryClient";
 
@@ -16,6 +17,7 @@ export function bindHistoryEvents(host: HistoryBindHost): void {
 			return;
 		}
 		host.setHistoryRange(range);
+		setHistoryRangeActive(host.history, range);
 		void refreshPortfolioHistory(host);
 	});
 }
