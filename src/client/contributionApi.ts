@@ -1,6 +1,6 @@
 import type { ContributionAccount } from "../contributionRoom";
 import type { Result } from "../result";
-import { fieldsOf, getJson, numberField, postJson, putJson, stringField, toList } from "./apiSupport";
+import { deleteJson, fieldsOf, getJson, numberField, postJson, putJson, stringField, toList } from "./apiSupport";
 import type { FetchLike } from "./apiTypes";
 
 const CONTRIBUTION_ACCOUNTS: ContributionAccount[] = ["TFSA", "FHSA"];
@@ -141,6 +141,18 @@ export async function postContributionEvent(
 	amount: number,
 ): Promise<Result<ContributionRoomData, string>> {
 	const body = await postJson(fetchLike, "contribution-room/events", { account, type, date, amount });
+	if (body.ok === false) {
+		return body;
+	}
+	return toContributionRoom(body.value);
+}
+
+export async function deleteContributionEvent(
+	fetchLike: FetchLike,
+	account: "TFSA" | "FHSA",
+	eventIndex: number,
+): Promise<Result<ContributionRoomData, string>> {
+	const body = await deleteJson(fetchLike, "contribution-room/events", { account, eventIndex });
 	if (body.ok === false) {
 		return body;
 	}

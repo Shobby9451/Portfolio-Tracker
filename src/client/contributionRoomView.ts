@@ -14,8 +14,11 @@ function accountPanelHtml(account: "TFSA" | "FHSA", data: ContributionAccountDat
 			? '<p class="muted">No cash events logged yet.</p>'
 			: `<ul class="contribution-events">${data.events
 					.map(
-						(event) =>
-							`<li><span class="contribution-event-type">${event.type === "contribution" ? "In" : "Out"}</span> ${moneyCad(event.amount)} · ${event.date}</li>`,
+						(event, index) =>
+							`<li class="contribution-event-row">
+								<span><span class="contribution-event-type">${event.type === "contribution" ? "In" : "Out"}</span> ${moneyCad(event.amount)} · ${event.date}</span>
+								<button type="button" class="btn btn-text btn-small contribution-event-delete" data-account="${account}" data-event-index="${String(index)}">Remove</button>
+							</li>`,
 					)
 					.join("")}</ul>`;
 	return `<article class="contribution-panel" id="contribution-${account.toLowerCase()}-panel">
@@ -24,11 +27,12 @@ function accountPanelHtml(account: "TFSA" | "FHSA", data: ContributionAccountDat
 		${lifetimeLine}
 		${eventRows}
 		<form class="contribution-starting-form" data-account="${account}">
-			<label class="field field-inline">
-				<span class="field-label">Starting room (CAD)</span>
+			<label class="field">
+				<span class="field-label">Room before logged events (CAD)</span>
 				<input type="number" class="contribution-starting-input" min="0" step="any" value="${data.startingRoom}" data-account="${account}">
 			</label>
-			<button type="submit" class="btn btn-secondary btn-small">Save starting room</button>
+			<p class="muted contribution-starting-hint">If contributions are already reflected in this number, do not log them again as events.</p>
+			<button type="submit" class="btn btn-secondary btn-small">Save room amount</button>
 		</form>
 		<form class="contribution-event-form" data-account="${account}">
 			<div class="contribution-event-fields">

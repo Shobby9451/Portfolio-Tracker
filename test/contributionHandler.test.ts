@@ -34,6 +34,29 @@ describe("contribution room API", () => {
 		expect(res.status).toBe(400);
 	});
 
+	test("deletes a ledger event by index", async () => {
+		const service = await serviceWithPortfolio();
+		await dispatch(routes, service, "POST", "/contribution-room/events", {
+			account: "TFSA",
+			type: "contribution",
+			date: "2024-01-10",
+			amount: 500,
+		});
+		await dispatch(routes, service, "POST", "/contribution-room/events", {
+			account: "TFSA",
+			type: "withdrawal",
+			date: "2024-02-10",
+			amount: 200,
+		});
+		const deleted = await dispatch(routes, service, "DELETE", "/contribution-room/events", {
+			account: "TFSA",
+			eventIndex: 0,
+		});
+		expect(deleted.status).toBe(200);
+		const body = deleted.body as { accounts: { TFSA: { events: unknown[] } } };
+		expect(body.accounts.TFSA.events).toHaveLength(1);
+	});
+
 	test("persists starting room and events", async () => {
 		const service = await serviceWithPortfolio();
 		await dispatch(routes, service, "PUT", "/contribution-room/starting-room", {

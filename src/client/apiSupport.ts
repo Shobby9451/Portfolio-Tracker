@@ -108,6 +108,14 @@ export async function putJson(fetchLike: FetchLike, url: string, body: unknown):
 	});
 }
 
+export async function deleteJson(fetchLike: FetchLike, url: string, body: unknown): Promise<Result<unknown, string>> {
+	return await getJson(fetchLike, url, {
+		method: "DELETE",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(body),
+	});
+}
+
 export function toHolding(value: unknown): Result<HoldingData, string> {
 	const fields = fieldsOf(value);
 	if (fields === undefined) {

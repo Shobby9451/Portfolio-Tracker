@@ -114,15 +114,7 @@ export function remainingRoomTfsa(ledger: CashLedger, asOf: string): number {
 }
 
 export function remainingRoomFhsa(ledger: CashLedger, asOf: string): number {
-	let remaining = ledger.startingRoom;
-	for (const event of eventsOnOrBefore(ledger, asOf)) {
-		if (event.type === "contribution") {
-			remaining = remaining - event.amount;
-		} else {
-			remaining = remaining + event.amount;
-		}
-	}
-	return remaining;
+	return ledger.startingRoom - totalContributions(eventsOnOrBefore(ledger, asOf));
 }
 
 export function fhsaLifetimeContributions(ledger: CashLedger, asOf: string): number {

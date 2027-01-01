@@ -1,5 +1,10 @@
 import { type Account, type Currency, type Holding, Portfolio, parseAccount, parseCurrency } from "../portfolio";
-import { getContributionRoom, postContributionEvent, putContributionStartingRoom } from "./contributionRoutes";
+import {
+	deleteContributionEvent,
+	getContributionRoom,
+	postContributionEvent,
+	putContributionStartingRoom,
+} from "./contributionRoutes";
 import { fail, type HttpRequest, type HttpResponse, type Route, respond } from "./framework/router";
 import {
 	getLivePrices,
@@ -45,6 +50,7 @@ export const routes: Route<AppService>[] = [
 	{ method: "GET", pattern: "/contribution-room", handler: getContributionRoom },
 	{ method: "PUT", pattern: "/contribution-room/starting-room", handler: putContributionStartingRoom },
 	{ method: "POST", pattern: "/contribution-room/events", handler: postContributionEvent },
+	{ method: "DELETE", pattern: "/contribution-room/events", handler: deleteContributionEvent },
 ];
 
 /**

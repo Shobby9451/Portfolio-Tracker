@@ -1,6 +1,6 @@
 import { parseCashLedgerEventType, parseContributionAccount } from "../contributionRoom";
 import { buildContributionRoomSnapshot, todayIsoDate } from "../contributionRoomSnapshot";
-import { applyCashLedgerEvent, applyStartingRoom } from "../portfolioContribution";
+import { applyCashLedgerEvent, applyStartingRoom, removeCashLedgerEvent } from "../portfolioContribution";
 import { fail, type HttpRequest, type HttpResponse, respond } from "./framework/router";
 import { type AppService, saveService } from "./service";
 
@@ -84,5 +84,36 @@ export async function postContributionEvent(request: HttpRequest, service: AppSe
 		service.portfolios[0] = portfolio;
 		return fail(500, saved.error);
 	}
+	return respond(200, buildContributionRoomSnapshot(updated.value.contributionLedgers, asOf));
+}
+
+export async function deleteContributionEvent(request: HttpRequest, service: AppService): Promise<HttpResponse> {
+	const portfolio = service.portfolios[0];
+	if (portfolio === undefined) {
+		return fail(404, "no portfolio");
+	}
+	const body = request.body;
+	if (typeof body !== "object" || body === null || Array.isArray(body)) {
+		return fail(400, "body must be an object with account and eventIndex");
+	}
+	const { account, eventIndex } = body as { account: unknown; eventIndex: unknown };
+	const parsedAccount = parseContributionAccount(account);
+	if (parsedAccount.ok === false) {
+		return fail(400, parsedAccount.error);
+	}
+	if (typeof eventIndex !== "number") {
+		return fail(400, "eventIndex must be a number");
+	}
+	const updated = removeCashLedgerEvent(portfolio, parsedAccount.value, eventIndex);
+	if (updated.ok === false) {
+		return fail(400, updated.error);
+	}
+	service.portfolios[0] = updated.value;
+	const saved = await saveService(service);
+	if (saved.ok === false) {
+		service.portfolios[0] = portfolio;
+		return fail(500, saved.error);
+	}
+	const asOf = todayIsoDate();
 	return respond(200, buildContributionRoomSnapshot(updated.value.contributionLedgers, asOf));
 }

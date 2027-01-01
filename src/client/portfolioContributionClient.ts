@@ -1,6 +1,7 @@
 import type { FetchLike } from "./apiTypes";
 import {
 	type ContributionRoomData,
+	deleteContributionEvent,
 	getContributionRoom,
 	postContributionEvent,
 	putContributionStartingRoom,
@@ -62,6 +63,25 @@ export async function addCashEventAction(
 		return;
 	}
 	const result = await postContributionEvent(host.fetchLike, account, type, date, amount);
+	if (result.ok === false) {
+		host.showMessage(result.error);
+		return;
+	}
+	host.clearMessage();
+	host.setContributionRoom(result.value);
+	renderContributionRoom(host.contribution, result.value);
+}
+
+export async function removeCashEventAction(
+	host: ContributionHost,
+	account: "TFSA" | "FHSA",
+	eventIndex: number,
+): Promise<void> {
+	if (Number.isInteger(eventIndex) === false || eventIndex < 0) {
+		host.showMessage("Could not remove that event.");
+		return;
+	}
+	const result = await deleteContributionEvent(host.fetchLike, account, eventIndex);
 	if (result.ok === false) {
 		host.showMessage(result.error);
 		return;

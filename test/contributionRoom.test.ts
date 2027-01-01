@@ -36,6 +36,14 @@ describe("contribution room math", () => {
 		expect(remainingRoomTfsa(state, "2025-01-01")).toBe(1_000);
 	});
 
+	test("FHSA withdrawal does not restore remaining room", () => {
+		const state = ledger(8_000, [
+			{ type: "contribution", date: "2024-02-01", amount: 2_000 },
+			{ type: "withdrawal", date: "2024-05-01", amount: 500 },
+		]);
+		expect(remainingRoomFhsa(state, "2024-12-31")).toBe(6_000);
+	});
+
 	test("FHSA counts lifetime contributions toward the $40,000 cap", () => {
 		const state = ledger(50_000, [
 			{ type: "contribution", date: "2023-01-01", amount: 20_000 },
