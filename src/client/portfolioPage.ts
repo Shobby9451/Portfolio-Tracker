@@ -1,8 +1,11 @@
+import type { HistoryRange } from "../historyRange";
 import type { Result } from "../result";
 import type { Account, FetchLike, HoldingData, Prices, TransactionData } from "./api";
 import { getUsdCadRate } from "./api";
 import type { ContributionRoomData } from "./contributionApi";
 import { type ContributionRoomElements, queryContributionElements } from "./contributionRoomDom";
+import type { PortfolioHistoryData } from "./historyApi";
+import { type HistoryElements, queryHistoryElements } from "./historyDom";
 import { bindContributionEvents } from "./portfolioContributionBind";
 import {
 	type DashboardMetrics,
@@ -10,6 +13,7 @@ import {
 	queryPortfolioElements,
 	refreshPortfolioDom,
 } from "./portfolioDom";
+import { bindHistoryEvents } from "./portfolioHistoryBind";
 import {
 	onHoldingsClick as handleHoldingsClick,
 	renderDetailPriceInput,
@@ -28,17 +32,26 @@ import {
 	reloadContributionRoom,
 	setContributionRoomState,
 } from "./portfolioPageContribution";
+import {
+	type HistoryPageSlice,
+	reloadPortfolioHistory,
+	setHistoryRangeState,
+	setHistorySnapshotState,
+} from "./portfolioPageHistory";
 import { setPortfolioSectionsVisible as applyPortfolioSectionVisibility } from "./portfolioPageSections";
 import { PortfolioRefreshState } from "./portfolioRefreshState";
 import { startAutoPriceRefresh } from "./priceRefreshSchedule";
 import { pricesHtml } from "./view";
 import { parseAccountTabValue } from "./viewAccounts";
 
-export class PortfolioPage implements MutationHost, ContributionPageSlice {
+export class PortfolioPage implements MutationHost, ContributionPageSlice, HistoryPageSlice {
 	public readonly fetchLike: FetchLike;
 	public readonly el: PortfolioElements;
 	public readonly contribution: ContributionRoomElements;
+	public readonly history: HistoryElements;
 	public contributionRoom: ContributionRoomData | null = null;
+	public historySnapshot: PortfolioHistoryData | null = null;
+	public historyRange: HistoryRange = "1Y";
 	public holdings: HoldingData[] = [];
 	public transactions: TransactionData[] = [];
 	public metrics: DashboardMetrics = {};
@@ -53,6 +66,7 @@ export class PortfolioPage implements MutationHost, ContributionPageSlice {
 		this.fetchLike = fetchLike;
 		this.el = queryPortfolioElements(document);
 		this.contribution = queryContributionElements(document);
+		this.history = queryHistoryElements(document);
 	}
 
 	public getTradeMode(): "buy" | "sell" {
@@ -62,6 +76,7 @@ export class PortfolioPage implements MutationHost, ContributionPageSlice {
 	public async start(): Promise<void> {
 		bindPortfolioPageEvents(this);
 		bindContributionEvents(this);
+		bindHistoryEvents(this);
 		this.setTradeMode("buy");
 		await this.refreshAll();
 		await this.tryPrefillFxRate();
@@ -104,6 +119,22 @@ export class PortfolioPage implements MutationHost, ContributionPageSlice {
 
 	public refreshContributionRoom(): Promise<void> {
 		return reloadContributionRoom(this);
+	}
+
+	public get holdingsCount(): number {
+		return this.holdings.length;
+	}
+
+	public setHistorySnapshot(snapshot: PortfolioHistoryData | null): void {
+		setHistorySnapshotState(this, snapshot);
+	}
+
+	public setHistoryRange(range: HistoryRange): void {
+		setHistoryRangeState(this, range);
+	}
+
+	public refreshPortfolioHistory(): Promise<void> {
+		return reloadPortfolioHistory(this);
 	}
 
 	public setLivePricesNote(message: string | null): void {
@@ -290,6 +321,7 @@ export class PortfolioPage implements MutationHost, ContributionPageSlice {
 		await refreshHoldings(this);
 		await refreshTransactions(this);
 		await this.refreshContributionRoom();
+		await this.refreshPortfolioHistory();
 		this.syncTradeAccountFromTab();
 		this.renderOverview();
 	}

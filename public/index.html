@@ -110,6 +110,27 @@
 				<p id="holdings-empty-hint" class="muted empty-inline" hidden>No holdings yet.</p>
 			</section>
 
+			<section class="card" id="history-section" hidden>
+				<p class="history-scenario" id="history-scenario-label">Hypothetical: today's holdings at past prices</p>
+				<h2>Historical chart</h2>
+				<div id="history-range" class="history-range" role="group" aria-label="Chart range">
+					<button type="button" class="btn btn-segment" data-range="1M" aria-pressed="false">1M</button>
+					<button type="button" class="btn btn-segment" data-range="3M" aria-pressed="false">3M</button>
+					<button type="button" class="btn btn-segment" data-range="6M" aria-pressed="false">6M</button>
+					<button type="button" class="btn btn-segment" data-range="YTD" aria-pressed="false">YTD</button>
+					<button type="button" class="btn btn-segment is-active" data-range="1Y" aria-pressed="true">1Y</button>
+					<button type="button" class="btn btn-segment" data-range="5Y" aria-pressed="false">5Y</button>
+				</div>
+				<p id="history-status" class="muted history-status" role="status"></p>
+				<div id="history-chart-wrap" class="history-chart-wrap"></div>
+				<p id="history-explanation" class="muted section-hint"></p>
+				<p id="history-chart-note" class="muted section-hint" hidden></p>
+				<p id="history-dividends" class="muted section-hint"></p>
+				<div id="history-stats" class="history-stats"></div>
+				<h3 class="history-contrib-title">Return contribution by holding</h3>
+				<div id="history-contributions"></div>
+			</section>
+
 			<section class="card" id="allocation-section" hidden>
 				<h2>Allocation</h2>
 				<div class="allocation-layout">

@@ -16,6 +16,7 @@ export type PortfolioPageHost = MutationHost & {
 	setTradeMode(mode: "buy" | "sell"): void;
 	onHoldingsClick(event: Event): void;
 	closeHoldingDetail(): void;
+	refreshPortfolioHistory(): Promise<void>;
 };
 
 export function bindPortfolioPageEvents(page: PortfolioPageHost): void {
@@ -33,6 +34,7 @@ export function bindPortfolioPageEvents(page: PortfolioPageHost): void {
 		page.selectAccountTab(tab);
 		page.syncTradeAccountFromTab();
 		void recalculateDashboard(page, false);
+		void page.refreshPortfolioHistory();
 	});
 	el.fxRateInput.addEventListener("input", () => {
 		page.markManualFxRate();

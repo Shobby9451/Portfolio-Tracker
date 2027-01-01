@@ -4,6 +4,7 @@ const PORTFOLIO_SECTION_IDS = [
 	"hero-summary",
 	"summary-cards",
 	"holdings-section",
+	"history-section",
 	"allocation-section",
 	"prices-section",
 	"trade-section",
