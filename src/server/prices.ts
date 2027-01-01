@@ -2,8 +2,10 @@ import type { Prices } from "../portfolio";
 import type { Result } from "../result";
 import {
 	clearTwelveDataRateLimitForTests,
+	clearYahooCooldownForTests,
 	fetchTwelveDataBatch,
 	fetchYahooPrice,
+	isYahooOnCooldown,
 	type QuoteFetch,
 	readTwelveDataApiKey,
 	recordTwelveDataCredits,
@@ -20,7 +22,8 @@ export type LivePricesResult = {
 
 export type PriceProvider = "cache" | "twelve-data" | "yahoo" | "stale";
 
-const CACHE_TTL_MS = 5 * 60 * 1000;
+export const CACHE_TTL_MS = 5 * 60 * 1000;
+export const TSX_CACHE_TTL_MS = 30 * 60 * 1000;
 
 type SymbolCacheEntry = { price: number; fetchedAt: number };
 const symbolCache = new Map<string, SymbolCacheEntry>();
@@ -48,6 +51,11 @@ export function dedupeRequestedSymbols(symbols: string[]): PendingSymbol[] {
 }
 
 /** Maps client symbols to Twelve Data parameters. Response keys remain client-facing symbols. */
+/** TSX (.TO) and TSXV (.V) symbols use Yahoo only; Twelve Data free tier does not cover them. */
+export function isCanadianListing(clientKey: string): boolean {
+	return /\.TO$/u.test(clientKey) || /\.V$/u.test(clientKey);
+}
+
 export function mapSymbolToTwelveData(clientKey: string): TwelveDataSymbolQuery {
 	if (clientKey === "USDCAD=X") {
 		return { clientKey, symbol: "USD/CAD", forexPair: "USD/CAD" };
@@ -67,8 +75,12 @@ function logQuoteSource(clientKey: string, provider: PriceProvider): void {
 	process.stdout.write(`quote ${clientKey}: ${provider}\n`);
 }
 
-function cacheFresh(entry: SymbolCacheEntry, now: number): boolean {
-	return now - entry.fetchedAt < CACHE_TTL_MS;
+function cacheTtlMs(clientKey: string): number {
+	return isCanadianListing(clientKey) ? TSX_CACHE_TTL_MS : CACHE_TTL_MS;
+}
+
+function cacheFresh(clientKey: string, entry: SymbolCacheEntry, now: number): boolean {
+	return now - entry.fetchedAt < cacheTtlMs(clientKey);
 }
 
 function storeCache(clientKey: string, price: number, now: number): void {
@@ -79,7 +91,7 @@ function splitFreshAndPending(list: PendingSymbol[], now: number, prices: Prices
 	const pending: PendingSymbol[] = [];
 	for (const item of list) {
 		const cached = symbolCache.get(item.clientKey);
-		if (cached !== undefined && cacheFresh(cached, now)) {
+		if (cached !== undefined && cacheFresh(item.clientKey, cached, now)) {
 			prices[item.requested] = cached.price;
 			logQuoteSource(item.clientKey, "cache");
 		} else {
@@ -93,8 +105,11 @@ function buildTwelveDataBatches(pending: PendingSymbol[]): TwelveDataSymbolQuery
 	const batches: TwelveDataSymbolQuery[][] = [];
 	const usBatch: TwelveDataSymbolQuery[] = [];
 	for (const item of pending) {
+		if (isCanadianListing(item.clientKey)) {
+			continue;
+		}
 		const query = mapSymbolToTwelveData(item.clientKey);
-		if (query.exchange !== undefined || query.forexPair !== undefined) {
+		if (query.forexPair !== undefined) {
 			batches.push([query]);
 		} else {
 			usBatch.push(query);
@@ -144,26 +159,45 @@ async function applyYahooAndStale(
 	now: number,
 ): Promise<void> {
 	const targets = pending.filter((item) => stillMissing.has(item.clientKey));
-	const outcomes = await Promise.all(
-		targets.map(async (item) => ({ item, yahoo: await fetchYahooPrice(item.clientKey, quoteFetch) })),
-	);
-	for (const { item, yahoo } of outcomes) {
+	await fetchYahooTargetsSequential(targets, stillMissing, prices, errors, quoteFetch, now);
+}
+
+async function fetchYahooTargetsSequential(
+	targets: PendingSymbol[],
+	stillMissing: Set<string>,
+	prices: Prices,
+	errors: Record<string, string>,
+	quoteFetch: QuoteFetch,
+	now: number,
+	index = 0,
+): Promise<void> {
+	if (index >= targets.length) {
+		return;
+	}
+	const item = targets[index];
+	let yahooError = "yahoo cooldown active for " + item.clientKey;
+	if (!isYahooOnCooldown(item.clientKey, now)) {
+		const yahoo = await fetchYahooPrice(item.clientKey, quoteFetch, now);
 		if (yahoo.ok === true) {
 			prices[item.requested] = yahoo.value;
 			storeCache(item.clientKey, yahoo.value, now);
 			logQuoteSource(item.clientKey, "yahoo");
 			stillMissing.delete(item.clientKey);
-			continue;
+			await fetchYahooTargetsSequential(targets, stillMissing, prices, errors, quoteFetch, now, index + 1);
+			return;
 		}
-		const stale = symbolCache.get(item.clientKey);
-		if (stale !== undefined) {
-			prices[item.requested] = stale.price;
-			logQuoteSource(item.clientKey, "stale");
-			stillMissing.delete(item.clientKey);
-			continue;
-		}
-		errors[item.requested] = yahoo.error;
+		yahooError = yahoo.error;
 	}
+	const stale = symbolCache.get(item.clientKey);
+	if (stale !== undefined) {
+		prices[item.requested] = stale.price;
+		logQuoteSource(item.clientKey, "stale");
+		stillMissing.delete(item.clientKey);
+		await fetchYahooTargetsSequential(targets, stillMissing, prices, errors, quoteFetch, now, index + 1);
+		return;
+	}
+	errors[item.requested] = yahooError;
+	await fetchYahooTargetsSequential(targets, stillMissing, prices, errors, quoteFetch, now, index + 1);
 }
 
 /**
@@ -202,4 +236,5 @@ export async function fetchLivePrices(
 export function clearQuoteCacheForTests(): void {
 	symbolCache.clear();
 	clearTwelveDataRateLimitForTests();
+	clearYahooCooldownForTests();
 }

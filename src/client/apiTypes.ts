@@ -23,6 +23,11 @@ export type TransactionData = {
 
 export type Prices = Record<string, number>;
 
+export type LivePricesResponse = {
+	prices: Prices;
+	errors?: Record<string, string>;
+};
+
 export type HoldingReturn = {
 	dollarReturn: number;
 	percentReturn: number;

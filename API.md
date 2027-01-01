@@ -81,9 +81,9 @@ Transaction history in order. Every entry includes `account`. Buys include `pric
 
 ### GET /prices
 
-Fetches delayed market quotes for comma-separated tickers (`symbols=NVDA,MSFT`, `COPP.TO`, or `USDCAD=X`). Symbols are deduplicated server-side. Each symbol is cached in memory for five minutes.
+Fetches delayed market quotes for comma-separated tickers (`symbols=NVDA,MSFT`, `COPP.TO`, or `USDCAD=X`). Symbols are deduplicated server-side. Successful quotes are cached in memory (30 minutes for `.TO`/`.V`, five minutes for other symbols).
 
-Quotes are resolved per symbol in order: fresh cache, Twelve Data (when `TWELVE_DATA_API_KEY` is set), Yahoo Finance, then stale cache. The server logs which source served each symbol (`cache`, `twelve-data`, `yahoo`, or `stale`).
+Quotes are resolved per symbol in order: fresh cache, Twelve Data (when `TWELVE_DATA_API_KEY` is set), Yahoo Finance, then stale cache. **TSX/TSXV symbols** (suffix `.TO` or `.V`) skip Twelve Data and use Yahoo only. Yahoo requests run sequentially; a `429` response starts a per-symbol cooldown (at least 15 minutes, longer when `Retry-After` is present). Canadian listings cache successful Yahoo quotes for 30 minutes; other symbols use a 5-minute cache. The server logs which source served each symbol (`cache`, `twelve-data`, `yahoo`, or `stale`).
 
 * Success: `200` with `{ prices: Record<string, number> }` and an optional `errors` object mapping any symbols that could not be quoted to a short message. Partial success is normal when one ticker fails.
 * Errors: `400` when `symbols` is missing or the list is empty after parsing.
