@@ -1,8 +1,15 @@
 import { type Account, type Currency, type Holding, Portfolio, parseAccount, parseCurrency } from "../portfolio";
+import { getContributionRoom, postContributionEvent, putContributionStartingRoom } from "./contributionRoutes";
 import { fail, type HttpRequest, type HttpResponse, type Route, respond } from "./framework/router";
-import { fetchLivePrices } from "./prices";
+import {
+	getLivePrices,
+	getPerHoldingReturns,
+	getPortfolioReturns,
+	getTotalValue,
+	getTransactions,
+	getWeights,
+} from "./metricRoutes";
 import { AppService, saveService } from "./service";
-import { parsePricesAndFx } from "./valueQuery";
 
 function holdingJson(holding: Holding): {
 	symbol: string;
@@ -35,6 +42,9 @@ export const routes: Route<AppService>[] = [
 	{ method: "GET", pattern: "/returns/per-holding", handler: getPerHoldingReturns },
 	{ method: "GET", pattern: "/transactions", handler: getTransactions },
 	{ method: "GET", pattern: "/prices", handler: getLivePrices },
+	{ method: "GET", pattern: "/contribution-room", handler: getContributionRoom },
+	{ method: "PUT", pattern: "/contribution-room/starting-room", handler: putContributionStartingRoom },
+	{ method: "POST", pattern: "/contribution-room/events", handler: postContributionEvent },
 ];
 
 /**
@@ -213,135 +223,4 @@ export function getHoldings(request: HttpRequest, service: AppService): HttpResp
 	return respond(200, {
 		holdings: list.map((h) => holdingJson(h)),
 	});
-}
-
-/**
- * Get the total value of the current portfolio
- *
- * @param request http request
- * @param service the service that contains the portfolios
- * @returns 404 if cannot find portfolio or 400 with malformed Price data, or
- * 200 with total value of portfolio
- */
-export function getTotalValue(request: HttpRequest, service: AppService): HttpResponse {
-	const portfolio = service.portfolios[0];
-	if (portfolio === undefined) {
-		return fail(404, "no portfolio");
-	} // cannot find portfolio, same check
-	const parsed = parsePricesAndFx(request.query);
-	if (parsed.ok === false) {
-		return fail(400, parsed.error);
-	}
-	const result = portfolio.getTotalValue(parsed.value.prices, parsed.value.fxRate, parsed.value.account);
-	if (result.ok === false) {
-		return fail(400, result.error);
-	}
-	return respond(200, { totalValue: result.value });
-}
-
-/**
- * Get the weights of each holding of the current portfolio
- *
- * @param request http request
- * @param service the service that contains the portfolios
- * @returns 404 if cannot find portfolio or 400 with malformed Price data, or
- * 200 with weights of each holding of the portfolio
- */
-export function getWeights(request: HttpRequest, service: AppService): HttpResponse {
-	const portfolio = service.portfolios[0];
-	if (portfolio === undefined) {
-		return fail(404, "no portfolio");
-	}
-	const parsed = parsePricesAndFx(request.query);
-	if (parsed.ok === false) {
-		return fail(400, parsed.error);
-	}
-	const result = portfolio.getWeights(parsed.value.prices, parsed.value.fxRate, parsed.value.account);
-	if (result.ok === false) {
-		return fail(400, result.error);
-	}
-	return respond(200, { weights: result.value });
-}
-
-/**
- * Get the total return of the current portfolio
- *
- * @param request http request
- * @param service the service that contains the portfolios
- * @returns 404 if cannot find portfolio or 400 with malformed Price data, or
- * 200 with total return of the portfolio
- */
-export function getPortfolioReturns(request: HttpRequest, service: AppService): HttpResponse {
-	const portfolio = service.portfolios[0];
-	if (portfolio === undefined) {
-		return fail(404, "no portfolio");
-	}
-	const parsed = parsePricesAndFx(request.query);
-	if (parsed.ok === false) {
-		return fail(400, parsed.error);
-	}
-	const result = portfolio.getPortfolioReturns(parsed.value.prices, parsed.value.fxRate, parsed.value.account);
-	if (result.ok === false) {
-		return fail(400, result.error);
-	}
-	return respond(200, result.value);
-}
-
-/**
- * Get the returns for each individual holding
- *
- * @param request http request
- * @param service the service that contains the portfolios
- * @returns 404 if cannot find portfolio or 400 with malformed Price data, or
- * 200 with a record of the symbol and dollar/percentage returns of each holding
- */
-export function getPerHoldingReturns(request: HttpRequest, service: AppService): HttpResponse {
-	const portfolio = service.portfolios[0];
-	if (portfolio === undefined) {
-		return fail(404, "no portfolio");
-	}
-	const parsed = parsePricesAndFx(request.query);
-	if (parsed.ok === false) {
-		return fail(400, parsed.error);
-	}
-	const result = portfolio.getPerHoldingReturns(parsed.value.prices);
-	if (result.ok === false) {
-		return fail(400, result.error);
-	}
-	return respond(200, result.value);
-}
-
-/**
- * Get the transaction history of the portofolio
- * @param request http request
- * @param service the service that contains the portfolios
- * @returns 404 if cannot find portfolio or
- * 200 with a list of transactions in the order they occurred
- */
-export function getTransactions(request: HttpRequest, service: AppService): HttpResponse {
-	const portfolio = service.portfolios[0];
-	if (portfolio === undefined) {
-		return fail(404, "no portfolio");
-	}
-	return respond(200, portfolio.transactions);
-}
-
-/**
- * Fetches live market prices for comma-separated tickers in `?symbols=NVDA,MSFT`.
- * Does not require a portfolio; holdings on the page supply the symbol list.
- */
-export async function getLivePrices(request: HttpRequest, _service: AppService): Promise<HttpResponse> {
-	const raw = request.query.symbols;
-	if (raw === undefined || raw.trim() === "") {
-		return fail(400, "query parameter symbols is required (for example symbols=NVDA,MSFT)");
-	}
-	const symbols = raw
-		.split(",")
-		.map((part) => part.trim())
-		.filter((part) => part !== "");
-	const fetched = await fetchLivePrices(symbols);
-	if (fetched.ok === false) {
-		return fail(400, fetched.error);
-	}
-	return respond(200, fetched.value);
 }

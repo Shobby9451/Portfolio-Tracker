@@ -1,6 +1,9 @@
 import type { Result } from "../result";
 import type { Account, FetchLike, HoldingData, Prices, TransactionData } from "./api";
 import { getUsdCadRate } from "./api";
+import type { ContributionRoomData } from "./contributionApi";
+import { type ContributionRoomElements, queryContributionElements } from "./contributionRoomDom";
+import { bindContributionEvents } from "./portfolioContributionBind";
 import {
 	type DashboardMetrics,
 	type PortfolioElements,
@@ -20,14 +23,22 @@ import {
 	refreshTransactions,
 } from "./portfolioMutations";
 import { bindPortfolioPageEvents } from "./portfolioPageBind";
+import {
+	type ContributionPageSlice,
+	reloadContributionRoom,
+	setContributionRoomState,
+} from "./portfolioPageContribution";
+import { setPortfolioSectionsVisible as applyPortfolioSectionVisibility } from "./portfolioPageSections";
 import { PortfolioRefreshState } from "./portfolioRefreshState";
 import { startAutoPriceRefresh } from "./priceRefreshSchedule";
 import { pricesHtml } from "./view";
 import { parseAccountTabValue } from "./viewAccounts";
 
-export class PortfolioPage implements MutationHost {
+export class PortfolioPage implements MutationHost, ContributionPageSlice {
 	public readonly fetchLike: FetchLike;
 	public readonly el: PortfolioElements;
+	public readonly contribution: ContributionRoomElements;
+	public contributionRoom: ContributionRoomData | null = null;
 	public holdings: HoldingData[] = [];
 	public transactions: TransactionData[] = [];
 	public metrics: DashboardMetrics = {};
@@ -41,6 +52,7 @@ export class PortfolioPage implements MutationHost {
 	public constructor(document: Document, fetchLike: FetchLike) {
 		this.fetchLike = fetchLike;
 		this.el = queryPortfolioElements(document);
+		this.contribution = queryContributionElements(document);
 	}
 
 	public getTradeMode(): "buy" | "sell" {
@@ -49,6 +61,7 @@ export class PortfolioPage implements MutationHost {
 
 	public async start(): Promise<void> {
 		bindPortfolioPageEvents(this);
+		bindContributionEvents(this);
 		this.setTradeMode("buy");
 		await this.refreshAll();
 		await this.tryPrefillFxRate();
@@ -83,6 +96,14 @@ export class PortfolioPage implements MutationHost {
 	public setSelectedHolding(symbol: string | null, account: Account | null): void {
 		this.selectedSymbol = symbol;
 		this.selectedAccount = account;
+	}
+
+	public setContributionRoom(snapshot: ContributionRoomData | null): void {
+		setContributionRoomState(this, snapshot);
+	}
+
+	public refreshContributionRoom(): Promise<void> {
+		return reloadContributionRoom(this);
 	}
 
 	public setLivePricesNote(message: string | null): void {
@@ -165,22 +186,7 @@ export class PortfolioPage implements MutationHost {
 	}
 
 	public setPortfolioSectionsVisible(visible: boolean): void {
-		this.el.onboarding.hidden = visible;
-		this.el.accountTabs.hidden = !visible;
-		for (const id of [
-			"hero-summary",
-			"summary-cards",
-			"holdings-section",
-			"allocation-section",
-			"prices-section",
-			"trade-section",
-			"performance-section",
-		]) {
-			const section = this.el.overview.querySelector("#" + id) as HTMLElement | null;
-			if (section !== null) {
-				section.hidden = !visible;
-			}
-		}
+		applyPortfolioSectionVisibility(this.el, visible);
 	}
 
 	public renderOverview(): void {
@@ -283,6 +289,7 @@ export class PortfolioPage implements MutationHost {
 	private async refreshAll(): Promise<void> {
 		await refreshHoldings(this);
 		await refreshTransactions(this);
+		await this.refreshContributionRoom();
 		this.syncTradeAccountFromTab();
 		this.renderOverview();
 	}
