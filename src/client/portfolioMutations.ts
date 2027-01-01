@@ -20,6 +20,7 @@ import {
 	fetchDashboardFromApi,
 	type PortfolioElements,
 } from "./portfolioDom";
+import { formatPricesUpdatedTime, livePricesRespectingManual, normalizePriceSymbol } from "./priceRefresh";
 
 export type MutationHost = {
 	fetchLike: FetchLike;
@@ -37,6 +38,14 @@ export type MutationHost = {
 	clearMessage(): void;
 	setPortfolioSectionsVisible(visible: boolean): void;
 	setLivePricesNote(message: string | null): void;
+	setPricesUpdatedLabel(text: string | null): void;
+	getLastPriceFetchAt(): number | null;
+	setLastPriceFetchAt(ms: number): void;
+	isTradeInProgress(): boolean;
+	beginTrade(): void;
+	endTrade(): void;
+	markManualPrice(symbol: string): void;
+	isManualPrice(symbol: string): boolean;
 	syncPriceInputsPreserveValues(): void;
 	renderOverview(): void;
 	closeHoldingDetail(): void;
@@ -79,11 +88,14 @@ export async function refreshTransactions(host: MutationHost): Promise<void> {
 	host.setTransactions(result.value);
 }
 
-export function applyPricesToInputs(host: MutationHost, prices: Prices): void {
+export function applyPricesToInputs(host: MutationHost, prices: Prices, preserveManual = false): void {
 	for (const input of host.el.pricesDiv.querySelectorAll("input[data-symbol]")) {
 		const el = input as HTMLInputElement;
 		const symbol = el.dataset.symbol;
 		if (symbol === undefined) {
+			continue;
+		}
+		if (preserveManual && host.isManualPrice(symbol)) {
 			continue;
 		}
 		const price = prices[symbol.toUpperCase()] ?? prices[symbol];
@@ -107,7 +119,10 @@ export function livePricesNoteForPartial(errors: Record<string, string> | undefi
 	return "Live price unavailable for " + Object.keys(errors).join(", ") + "; enter manual prices for those symbols.";
 }
 
-export async function tryAutoFetchLivePrices(host: MutationHost): Promise<boolean> {
+async function fetchLivePricesOntoDashboard(
+	host: MutationHost,
+	options: { preserveManual: boolean; updateFx: boolean },
+): Promise<boolean> {
 	if (host.holdings.length === 0) {
 		host.setLivePricesNote(null);
 		return false;
@@ -116,18 +131,53 @@ export async function tryAutoFetchLivePrices(host: MutationHost): Promise<boolea
 		host.fetchLike,
 		host.holdings.map((holding) => holding.symbol),
 	);
-	if (quoted.ok === false || Object.keys(quoted.value.prices).length === 0) {
+	if (quoted.ok === false) {
 		host.setLivePricesNote("Live prices unavailable; showing manual prices.");
 		return false;
 	}
-	applyPricesToInputs(host, quoted.value.prices);
-	const fx = await getUsdCadRate(host.fetchLike);
-	if (fx.ok === true) {
-		host.el.fxRateInput.value = String(fx.value);
+	if (Object.keys(quoted.value.prices).length === 0) {
+		host.setLivePricesNote("Live prices unavailable; showing manual prices.");
+		return false;
+	}
+	const toApply = options.preserveManual
+		? livePricesRespectingManual(quoted.value.prices, collectManualSymbols(host))
+		: quoted.value.prices;
+	if (Object.keys(toApply).length > 0) {
+		applyPricesToInputs(host, toApply, options.preserveManual);
+		host.setLastPriceFetchAt(Date.now());
+		host.setPricesUpdatedLabel("Prices updated " + formatPricesUpdatedTime(new Date()));
 	}
 	const partialNote = livePricesNoteForPartial(quoted.value.errors);
 	host.setLivePricesNote(partialNote ?? null);
+	if (options.updateFx) {
+		const fx = await getUsdCadRate(host.fetchLike);
+		if (fx.ok === true) {
+			host.el.fxRateInput.value = String(fx.value);
+		}
+	}
 	return partialNote === null;
+}
+
+function collectManualSymbols(host: MutationHost): Set<string> {
+	const manual = new Set<string>();
+	for (const holding of host.holdings) {
+		if (host.isManualPrice(holding.symbol)) {
+			manual.add(normalizePriceSymbol(holding.symbol));
+		}
+	}
+	return manual;
+}
+
+export async function tryAutoFetchLivePrices(host: MutationHost): Promise<boolean> {
+	return fetchLivePricesOntoDashboard(host, { preserveManual: false, updateFx: true });
+}
+
+export async function autoRefreshLivePrices(host: MutationHost): Promise<void> {
+	if (host.isTradeInProgress() || host.holdings.length === 0) {
+		return;
+	}
+	await fetchLivePricesOntoDashboard(host, { preserveManual: true, updateFx: false });
+	await recalculateDashboard(host, false);
 }
 
 export async function recalculateDashboard(host: MutationHost, showErrors: boolean): Promise<void> {
@@ -201,14 +251,19 @@ export async function buyAction(
 		host.showMessage("Enter a valid symbol, shares, and price.");
 		return;
 	}
-	const result = await buyShares(host.fetchLike, symbol, shares, price, currency, account);
-	if (result.ok === false) {
-		host.showMessage(result.error);
-		return;
+	host.beginTrade();
+	try {
+		const result = await buyShares(host.fetchLike, symbol, shares, price, currency, account);
+		if (result.ok === false) {
+			host.showMessage(result.error);
+			return;
+		}
+		host.clearMessage();
+		host.el.tradeForm.reset();
+		await afterPortfolioMutation(host);
+	} finally {
+		host.endTrade();
 	}
-	host.clearMessage();
-	host.el.tradeForm.reset();
-	await afterPortfolioMutation(host);
 }
 
 export async function sellAction(host: MutationHost, symbol: string, shares: number, account: Account): Promise<void> {
@@ -216,22 +271,27 @@ export async function sellAction(host: MutationHost, symbol: string, shares: num
 		host.showMessage("Enter a valid symbol and shares.");
 		return;
 	}
-	const result = await sellShares(host.fetchLike, symbol, shares, account);
-	if (result.ok === false) {
-		host.showMessage(result.error);
-		return;
-	}
-	host.clearMessage();
-	host.el.tradeForm.reset();
-	if (host.selectedSymbol?.toLowerCase() === symbol.toLowerCase() && host.selectedAccount === account) {
-		const stillHeld = result.value.some(
-			(h) => h.symbol.toLowerCase() === symbol.toLowerCase() && h.account === account,
-		);
-		if (!stillHeld) {
-			host.closeHoldingDetail();
+	host.beginTrade();
+	try {
+		const result = await sellShares(host.fetchLike, symbol, shares, account);
+		if (result.ok === false) {
+			host.showMessage(result.error);
+			return;
 		}
+		host.clearMessage();
+		host.el.tradeForm.reset();
+		if (host.selectedSymbol?.toLowerCase() === symbol.toLowerCase() && host.selectedAccount === account) {
+			const stillHeld = result.value.some(
+				(h) => h.symbol.toLowerCase() === symbol.toLowerCase() && h.account === account,
+			);
+			if (!stillHeld) {
+				host.closeHoldingDetail();
+			}
+		}
+		await afterPortfolioMutation(host);
+	} finally {
+		host.endTrade();
 	}
-	await afterPortfolioMutation(host);
 }
 
 export async function loadDashboard(
@@ -246,8 +306,8 @@ export async function loadDashboard(
 	if (loaded.ok === false) {
 		if (showErrors) {
 			host.showMessage(loaded.error);
+			clearComputedDashboard(host.metrics);
 		}
-		clearComputedDashboard(host.metrics);
 		host.metrics.prices = prices;
 		host.renderOverview();
 		return false;

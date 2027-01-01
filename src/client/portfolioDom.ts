@@ -74,6 +74,7 @@ export type PortfolioElements = {
 	onboarding: HTMLElement;
 	accountTabs: HTMLElement;
 	livePricesNote: HTMLElement;
+	pricesUpdated: HTMLElement;
 	overview: HTMLElement;
 	detailView: HTMLElement;
 	detailBack: HTMLButtonElement;
@@ -185,6 +186,7 @@ function queryOverviewElements(
 		onboarding: requireElement(document, "onboarding"),
 		accountTabs: requireElement(document, "account-tabs"),
 		livePricesNote: requireElement(document, "live-prices-note"),
+		pricesUpdated: requireElement(document, "prices-updated"),
 		overview: requireElement(document, "overview"),
 		holdingsList: requireElement(document, "holdings"),
 		holdingsEmptyHint: requireElement(document, "holdings-empty-hint"),

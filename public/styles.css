@@ -138,6 +138,11 @@ body {
 	font-size: 0.85rem;
 }
 
+.prices-updated {
+	margin: 0.25rem 0 0;
+	font-size: 0.8rem;
+}
+
 .fx-inline {
 	display: flex;
 	align-items: center;

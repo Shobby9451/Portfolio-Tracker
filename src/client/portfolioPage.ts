@@ -24,6 +24,8 @@ import {
 	pricesHtml,
 	transactionsForSymbolHtml,
 } from "./view";
+import { normalizePriceSymbol } from "./priceRefresh";
+import { startAutoPriceRefresh } from "./priceRefreshSchedule";
 import { parseAccountTabValue } from "./viewAccounts";
 
 export class PortfolioPage implements MutationHost {
@@ -36,6 +38,10 @@ export class PortfolioPage implements MutationHost {
 	public selectedAccount: Account | null = null;
 	private detailPriceUnbind: (() => void) | null = null;
 	private tradeMode: "buy" | "sell" = "buy";
+	private readonly manualPriceSymbols = new Set<string>();
+	private lastPriceFetchAt: number | null = null;
+	private tradeInProgressCount = 0;
+	private stopPriceRefresh: (() => void) | null = null;
 
 	public constructor(document: Document, fetchLike: FetchLike) {
 		this.fetchLike = fetchLike;
@@ -52,6 +58,7 @@ export class PortfolioPage implements MutationHost {
 		await this.refreshAll();
 		await this.tryPrefillFxRate();
 		await refreshDashboardAfterDataChange(this);
+		this.stopPriceRefresh = startAutoPriceRefresh(this, this.el.overview.ownerDocument).stop;
 	}
 
 	public readFxRate(): number | undefined {
@@ -90,6 +97,43 @@ export class PortfolioPage implements MutationHost {
 		}
 		this.el.livePricesNote.textContent = message;
 		this.el.livePricesNote.hidden = false;
+	}
+
+	public setPricesUpdatedLabel(text: string | null): void {
+		if (text === null) {
+			this.el.pricesUpdated.hidden = true;
+			return;
+		}
+		this.el.pricesUpdated.textContent = text;
+		this.el.pricesUpdated.hidden = false;
+	}
+
+	public getLastPriceFetchAt(): number | null {
+		return this.lastPriceFetchAt;
+	}
+
+	public setLastPriceFetchAt(ms: number): void {
+		this.lastPriceFetchAt = ms;
+	}
+
+	public isTradeInProgress(): boolean {
+		return this.tradeInProgressCount > 0;
+	}
+
+	public beginTrade(): void {
+		this.tradeInProgressCount = this.tradeInProgressCount + 1;
+	}
+
+	public endTrade(): void {
+		this.tradeInProgressCount = Math.max(0, this.tradeInProgressCount - 1);
+	}
+
+	public markManualPrice(symbol: string): void {
+		this.manualPriceSymbols.add(normalizePriceSymbol(symbol));
+	}
+
+	public isManualPrice(symbol: string): boolean {
+		return this.manualPriceSymbols.has(normalizePriceSymbol(symbol));
 	}
 
 	public readAccountFilter(): Account | undefined {
@@ -231,6 +275,10 @@ export class PortfolioPage implements MutationHost {
 
 	private bindDetailPriceRecalc(detailInput: HTMLInputElement, mainInput: HTMLInputElement): void {
 		const onDetailInput = (): void => {
+			const symbol = detailInput.dataset.symbol;
+			if (symbol !== undefined) {
+				this.markManualPrice(symbol);
+			}
 			mainInput.value = detailInput.value;
 			void recalculateDashboard(this, false);
 		};
