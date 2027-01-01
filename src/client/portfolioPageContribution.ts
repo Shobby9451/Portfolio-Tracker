@@ -13,7 +13,7 @@ export type ContributionPageSlice = {
 };
 
 export function setContributionRoomState(page: ContributionPageSlice, snapshot: ContributionRoomData | null): void {
-	page.setContributionRoom(snapshot);
+	page.contributionRoom = snapshot;
 }
 
 export function reloadContributionRoom(page: ContributionPageSlice): Promise<void> {
