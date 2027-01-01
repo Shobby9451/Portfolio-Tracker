@@ -59,6 +59,10 @@ function startYahooCooldown(clientKey: string, now: number, retryAfterHeader: st
 	yahooCooldownUntil.set(clientKey, now + duration);
 }
 
+export function registerYahooHttp429(clientKey: string, now: number, retryAfterHeader: string | null): void {
+	startYahooCooldown(clientKey, now, retryAfterHeader);
+}
+
 function pruneTwelveDataCredits(now: number): void {
 	while (twelveDataCallTimes.length > 0 && now - twelveDataCallTimes[0] >= TWELVE_DATA_WINDOW_MS) {
 		twelveDataCallTimes.shift();
