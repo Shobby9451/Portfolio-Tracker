@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { ContributionRoomData } from "../src/client/contributionApi";
-import { refreshContributionRoom } from "../src/client/portfolioContributionClient";
+import { type ContributionHost, refreshContributionRoom } from "../src/client/portfolioContributionClient";
 import { setContributionRoomState } from "../src/client/portfolioPageContribution";
 
 function accountData(remainingRoom: number): ContributionRoomData["accounts"]["TFSA"] {
@@ -18,7 +18,7 @@ const sampleSnapshot: ContributionRoomData = {
 type TestGrid = { innerHTML: string };
 type TestWarnings = { innerHTML: string; hidden: boolean };
 
-function hostLikePortfolioPage() {
+function hostLikePortfolioPage(): { host: ContributionHost; grid: TestGrid } {
 	const grid: TestGrid = { innerHTML: "" };
 	const warnings: TestWarnings = { innerHTML: "", hidden: true };
 	const host = {
