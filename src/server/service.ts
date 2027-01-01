@@ -1,3 +1,4 @@
+import { type CashLedger, type CashLedgerEvent, type CashLedgers, type ContributionAccount } from "../contributionRoom";
 import { type Account, type Currency, Holding, Portfolio, type Transaction } from "../portfolio";
 import type { Result } from "../result";
 import { readJsonFile, writeJsonFile } from "./persistence";
@@ -36,6 +37,7 @@ function assertSavedPortfolio(portfolio: unknown): asserts portfolio is {
 		account?: Account;
 	}[];
 	transactions?: Transaction[];
+	contributionLedgers?: CashLedgers;
 } {
 	if (
 		typeof portfolio !== "object" ||
@@ -53,6 +55,50 @@ function assertSavedPortfolio(portfolio: unknown): asserts portfolio is {
 	}
 	for (const transaction of saved.transactions ?? []) {
 		assertSavedTransaction(transaction);
+	}
+	const ledgers = (saved as { contributionLedgers?: unknown }).contributionLedgers;
+	if (ledgers !== undefined) {
+		assertSavedContributionLedgers(ledgers);
+	}
+}
+
+function assertSavedContributionLedgers(ledgers: unknown): asserts ledgers is CashLedgers {
+	if (typeof ledgers !== "object" || ledgers === null || Array.isArray(ledgers)) {
+		throw new Error("saved contributionLedgers must be an object");
+	}
+	for (const [key, ledger] of Object.entries(ledgers)) {
+		if (key !== "TFSA" && key !== "FHSA") {
+			throw new Error("saved contributionLedgers has invalid account key");
+		}
+		assertSavedCashLedger(ledger);
+	}
+}
+
+function assertSavedCashLedger(ledger: unknown): asserts ledger is CashLedger {
+	if (typeof ledger !== "object" || ledger === null || Array.isArray(ledger)) {
+		throw new Error("saved cash ledger must be an object");
+	}
+	const record = ledger as { startingRoom?: unknown; events?: unknown };
+	if (typeof record.startingRoom !== "number") {
+		throw new Error("saved cash ledger startingRoom must be a number");
+	}
+	if (!Array.isArray(record.events)) {
+		throw new Error("saved cash ledger events must be a list");
+	}
+	for (const event of record.events) {
+		assertSavedCashLedgerEvent(event);
+	}
+}
+
+function assertSavedCashLedgerEvent(event: unknown): asserts event is CashLedgerEvent {
+	if (
+		typeof event !== "object" ||
+		event === null ||
+		((event as { type?: unknown }).type !== "contribution" && (event as { type?: unknown }).type !== "withdrawal") ||
+		typeof (event as { date?: unknown }).date !== "string" ||
+		typeof (event as { amount?: unknown }).amount !== "number"
+	) {
+		throw new Error("saved cash ledger event has invalid field types");
 	}
 }
 
@@ -111,6 +157,7 @@ function rebuildPortfolio(portfolio: {
 		account?: Account;
 	}[];
 	transactions?: Transaction[];
+	contributionLedgers?: CashLedgers;
 }): Portfolio {
 	const holdings: Holding[] = [];
 	for (const holding of portfolio.holdings) {
@@ -135,7 +182,19 @@ function rebuildPortfolio(portfolio: {
 			account: transaction.account ?? "NON_REGISTERED",
 		});
 	}
-	return new Portfolio(holdings, transactions);
+	const contributionLedgers: CashLedgers = {};
+	if (portfolio.contributionLedgers !== undefined) {
+		for (const account of ["TFSA", "FHSA"] as ContributionAccount[]) {
+			const ledger = portfolio.contributionLedgers[account];
+			if (ledger !== undefined) {
+				contributionLedgers[account] = {
+					startingRoom: ledger.startingRoom,
+					events: ledger.events.map((event) => ({ ...event })),
+				};
+			}
+		}
+	}
+	return new Portfolio(holdings, transactions, contributionLedgers);
 }
 
 export async function saveService(service: AppService): Promise<Result<void, string>> {
@@ -155,6 +214,7 @@ export async function saveService(service: AppService): Promise<Result<void, str
 			currency: transaction.currency,
 			account: transaction.account,
 		})),
+		contributionLedgers: portfolio.contributionLedgers,
 	}));
 	return await writeJsonFile(service.path, data);
 }

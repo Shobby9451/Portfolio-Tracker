@@ -1,6 +1,6 @@
 import { requireElement } from "../dom";
 import type { Result } from "../result";
-import type { Account, HoldingData, HoldingReturn, PerHoldingReturnData, Prices, TransactionData } from "./api";
+import type { Account, HoldingData, HoldingReturn, PerHoldingReturnData, Prices } from "./api";
 import { type FetchLike, getPerHoldingReturns, getPortfolioReturns, getTotalValue, getWeights } from "./api";
 import {
 	allocationParts,
@@ -13,7 +13,6 @@ import {
 	perHoldingReturnsHtml,
 	returnsHtml,
 	returnTone,
-	transactionsCardsHtml,
 	valueHtml,
 	weightsHtml,
 } from "./view";
@@ -109,8 +108,6 @@ export type PortfolioElements = {
 	weightsPara: HTMLElement;
 	returnsPara: HTMLElement;
 	perHoldingList: HTMLElement;
-	transactionsList: HTMLElement;
-	transactionsEmpty: HTMLElement;
 	tabBuy: HTMLButtonElement;
 	tabSell: HTMLButtonElement;
 };
@@ -205,8 +202,6 @@ function queryOverviewElements(
 		weightsPara: requireElement(document, "weights"),
 		returnsPara: requireElement(document, "returns"),
 		perHoldingList: requireElement(document, "per-holding-returns"),
-		transactionsList: requireElement(document, "transactions"),
-		transactionsEmpty: requireElement(document, "transactions-empty"),
 	};
 }
 
@@ -278,7 +273,6 @@ function refreshAllocation(el: PortfolioElements, metrics: DashboardMetrics): vo
 export function refreshPortfolioDom(
 	el: PortfolioElements,
 	holdings: HoldingData[],
-	transactions: TransactionData[],
 	metrics: DashboardMetrics,
 	fxRate?: number,
 	accountFilter?: Account,
@@ -297,7 +291,5 @@ export function refreshPortfolioDom(
 	const perHolding =
 		metrics.perHolding === undefined ? undefined : filterPerHoldingReturnsByAccount(metrics.perHolding, accountFilter);
 	el.perHoldingList.innerHTML = perHolding === undefined ? "" : perHoldingReturnsHtml(perHolding);
-	el.transactionsList.innerHTML = transactionsCardsHtml(transactions);
-	el.transactionsEmpty.hidden = transactions.length > 0;
 	setLegacyMetricParas(el, metrics);
 }

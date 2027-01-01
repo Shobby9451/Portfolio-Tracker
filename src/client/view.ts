@@ -197,10 +197,6 @@ export function holdingsListHtml(
 	return sections.join("");
 }
 
-export function transactionsHtml(transactions: TransactionData[]): string {
-	return transactionsCardsHtml(transactions);
-}
-
 export function transactionsCardsHtml(transactions: TransactionData[]): string {
 	if (transactions.length === 0) {
 		return "";

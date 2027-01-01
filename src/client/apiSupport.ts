@@ -16,7 +16,7 @@ export function fieldsOf(value: unknown): Record<string, unknown> | undefined {
 	return Object.fromEntries(Object.entries(value));
 }
 
-function stringField(fields: Record<string, unknown>, name: string): Result<string, string> {
+export function stringField(fields: Record<string, unknown>, name: string): Result<string, string> {
 	const value = fields[name];
 	if (typeof value !== "string") {
 		return { ok: false, error: "expected a string for " + name };
@@ -95,6 +95,22 @@ export async function getJson(fetchLike: FetchLike, url: string, init?: RequestI
 export async function postJson(fetchLike: FetchLike, url: string, body: unknown): Promise<Result<unknown, string>> {
 	return await getJson(fetchLike, url, {
 		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(body),
+	});
+}
+
+export async function putJson(fetchLike: FetchLike, url: string, body: unknown): Promise<Result<unknown, string>> {
+	return await getJson(fetchLike, url, {
+		method: "PUT",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(body),
+	});
+}
+
+export async function deleteJson(fetchLike: FetchLike, url: string, body: unknown): Promise<Result<unknown, string>> {
+	return await getJson(fetchLike, url, {
+		method: "DELETE",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify(body),
 	});

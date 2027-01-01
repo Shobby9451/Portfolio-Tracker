@@ -1,4 +1,11 @@
 export type {
+	CashLedger,
+	CashLedgerEvent,
+	CashLedgers,
+	ContributionAccount,
+} from "./contributionRoom";
+export { FHSA_LIFETIME_CONTRIBUTION_CAP } from "./contributionRoom";
+export type {
 	Account,
 	Currency,
 	HoldingReturn,
@@ -9,7 +16,11 @@ export type {
 } from "./portfolioTypes";
 export { holdingPositionKey, parseAccount, parseCurrency, unwrap } from "./portfolioTypes";
 
+import type { CashLedgers } from "./contributionRoom";
+import { cloneCashLedgers } from "./contributionRoom";
+import { validateBuySharesInput } from "./portfolioBuyValidation";
 import { amountToCad, resolveFxRate, scopeHoldings } from "./portfolioFx";
+import { computePerHoldingReturns } from "./portfolioPerHoldingReturns";
 import {
 	type Account,
 	type Currency,
@@ -94,8 +105,9 @@ export class Holding {
 export class Portfolio {
 	private _holdings: Holding[];
 	private _transactions: Transaction[];
+	private _contributionLedgers: CashLedgers;
 
-	public constructor(holdings: Holding[], transactions: Transaction[] = []) {
+	public constructor(holdings: Holding[], transactions: Transaction[] = [], contributionLedgers: CashLedgers = {}) {
 		for (let i = 0; i < holdings.length; i = i + 1) {
 			for (let j = i + 1; j < holdings.length; j = j + 1) {
 				if (holdings[i].symbol === holdings[j].symbol && holdings[i].account === holdings[j].account) {
@@ -105,6 +117,11 @@ export class Portfolio {
 		}
 		this._holdings = [...holdings];
 		this._transactions = [...transactions];
+		this._contributionLedgers = cloneCashLedgers(contributionLedgers);
+	}
+
+	public get contributionLedgers(): CashLedgers {
+		return cloneCashLedgers(this._contributionLedgers);
 	}
 
 	public get holdings(): Holding[] {
@@ -130,20 +147,9 @@ export class Portfolio {
 		currency: Currency,
 		account: Account,
 	): Result<Portfolio, string> {
-		if (symbol === "") {
-			return { ok: false, error: "symbol cannot be empty" };
-		}
-		if (shares <= 0) {
-			return { ok: false, error: "number of shares cannot be zero or negative" };
-		}
-		if (price <= 0) {
-			return { ok: false, error: "price cannot be zero or negative" };
-		}
-		if (currency !== "CAD" && currency !== "USD") {
-			return { ok: false, error: 'currency must be "CAD" or "USD"' };
-		}
-		if (account !== "TFSA" && account !== "FHSA" && account !== "NON_REGISTERED") {
-			return { ok: false, error: 'account must be "TFSA", "FHSA", or "NON_REGISTERED"' };
+		const validated = validateBuySharesInput(symbol, shares, price, currency, account);
+		if (validated.ok === false) {
+			return validated;
 		}
 		const existing = this.findHolding(symbol, account);
 		if (existing.ok === true) {
@@ -165,7 +171,7 @@ export class Portfolio {
 				...this._transactions,
 				{ type: "buy", symbol, shares, price, currency, account },
 			];
-			return { ok: true, value: new Portfolio(updated, newTransactions) };
+			return { ok: true, value: new Portfolio(updated, newTransactions, this._contributionLedgers) };
 		}
 		const newTransactions: Transaction[] = [
 			...this._transactions,
@@ -173,7 +179,11 @@ export class Portfolio {
 		];
 		return {
 			ok: true,
-			value: new Portfolio([...this._holdings, new Holding(symbol, shares, price, currency, account)], newTransactions),
+			value: new Portfolio(
+				[...this._holdings, new Holding(symbol, shares, price, currency, account)],
+				newTransactions,
+				this._contributionLedgers,
+			),
 		};
 	}
 
@@ -200,6 +210,7 @@ export class Portfolio {
 				value: new Portfolio(
 					this._holdings.filter((h) => !(h.symbol === symbol && h.account === account)),
 					newTransactions,
+					this._contributionLedgers,
 				),
 			};
 		}
@@ -210,7 +221,7 @@ export class Portfolio {
 			return new Holding(holding.symbol, holding.shares - shares, holding.avgCostPerShare, holding.currency, account);
 		});
 		const newTransactions: Transaction[] = [...this._transactions, { type: "sell", symbol, shares, account }];
-		return { ok: true, value: new Portfolio(updated, newTransactions) };
+		return { ok: true, value: new Portfolio(updated, newTransactions, this._contributionLedgers) };
 	}
 
 	public getTotalValue(prices: Prices, fxRate?: number, account?: Account): Result<number, string> {
@@ -288,27 +299,6 @@ export class Portfolio {
 	}
 
 	public getPerHoldingReturns(prices: Prices): Result<PerHoldingReturn[], string> {
-		if (this._holdings.length === 0) {
-			return { ok: false, error: "portfolio holdings cannot be empty" };
-		}
-		const returns: PerHoldingReturn[] = [];
-		for (const holding of this._holdings) {
-			const price = prices[holding.symbol];
-			if (price === undefined) {
-				return { ok: false, error: `Missing price for holding ${holding.symbol}` };
-			}
-			const costbasis = holding.shares * holding.avgCostPerShare;
-			const holdingvalue = holding.shares * price;
-			const dollarreturn = holdingvalue - costbasis;
-			const percentreturn = dollarreturn / costbasis;
-			returns.push({
-				symbol: holding.symbol,
-				account: holding.account,
-				currency: holding.currency,
-				dollarReturn: dollarreturn,
-				percentReturn: percentreturn,
-			});
-		}
-		return { ok: true, value: returns };
+		return computePerHoldingReturns(this._holdings, prices);
 	}
 }
