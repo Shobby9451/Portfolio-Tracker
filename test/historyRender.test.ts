@@ -84,6 +84,49 @@ describe("history card client wiring", () => {
 		expect(contributions.innerHTML).toContain("VCN.TO");
 	});
 
+	test("empty scope refresh invalidates in-flight fetch", async () => {
+		let resolveSlow: ((response: Response) => void) | undefined;
+		let refreshId = 0;
+		const chartWrap = { innerHTML: "prior" };
+		const status = { textContent: "" };
+		const host: HistoryHost = {
+			...(historyHostLikePage().host as HistoryHost),
+			holdingsInScopeCount: 1,
+			history: {
+				...(historyHostLikePage().host.history as HistoryHost["history"]),
+				chartWrap: chartWrap as unknown as HTMLElement,
+				status: status as HTMLElement,
+			},
+			beginHistoryRefresh(): number {
+				refreshId = refreshId + 1;
+				return refreshId;
+			},
+			isCurrentHistoryRefresh(requestId: number): boolean {
+				return requestId === refreshId;
+			},
+			fetchLike: (): Promise<Response> =>
+				new Promise((resolve) => {
+					resolveSlow = resolve;
+				}),
+		};
+		const slow = refreshPortfolioHistory(host);
+		host.holdingsInScopeCount = 0;
+		await refreshPortfolioHistory(host);
+		expect(host.historySnapshot).toBeNull();
+		expect(status.textContent).toBe("No holdings in this account to chart.");
+		expect(chartWrap.innerHTML).toBe("");
+		resolveSlow?.(
+			new Response(JSON.stringify(sampleHistory), {
+				status: 200,
+				headers: { "Content-Type": "application/json" },
+			}),
+		);
+		await slow;
+		expect(host.historySnapshot).toBeNull();
+		expect(chartWrap.innerHTML).toBe("");
+		expect(status.textContent).toBe("No holdings in this account to chart.");
+	});
+
 	test("stale history refresh does not overwrite a newer response", async () => {
 		let resolveFirst: ((response: Response) => void) | undefined;
 		let resolveSecond: ((response: Response) => void) | undefined;

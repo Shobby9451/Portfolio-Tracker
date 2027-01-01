@@ -27,12 +27,12 @@ function isEmptyScopeError(error: string): boolean {
 }
 
 export async function refreshPortfolioHistory(host: HistoryHost): Promise<void> {
+	const requestId = host.beginHistoryRefresh();
 	if (host.holdingsInScopeCount === 0) {
 		host.setHistorySnapshot(null);
 		renderHistoryEmpty(host.history, "No holdings in this account to chart.");
 		return;
 	}
-	const requestId = host.beginHistoryRefresh();
 	renderHistoryLoading(host.history);
 	const result = await getPortfolioHistory(host.fetchLike, host.historyRange, host.readAccountFilter());
 	if (host.isCurrentHistoryRefresh(requestId) === false) {
