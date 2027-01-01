@@ -175,7 +175,6 @@ export class PortfolioPage implements MutationHost {
 			"prices-section",
 			"trade-section",
 			"performance-section",
-			"transactions-section",
 		]) {
 			const section = this.el.overview.querySelector("#" + id) as HTMLElement | null;
 			if (section !== null) {
@@ -185,14 +184,7 @@ export class PortfolioPage implements MutationHost {
 	}
 
 	public renderOverview(): void {
-		refreshPortfolioDom(
-			this.el,
-			this.holdings,
-			this.transactions,
-			this.metrics,
-			this.readFxRate(),
-			this.readAccountFilter(),
-		);
+		refreshPortfolioDom(this.el, this.holdings, this.metrics, this.readFxRate(), this.readAccountFilter());
 		if (this.selectedSymbol !== null && this.selectedAccount !== null) {
 			renderHoldingDetail(this, this.selectedSymbol, this.selectedAccount);
 		}
