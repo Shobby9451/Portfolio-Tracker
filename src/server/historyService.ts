@@ -3,14 +3,15 @@ import type { Account } from "../portfolio";
 import { computePortfolioHistory, type PortfolioHistoryResult } from "../portfolioHistory";
 import type { Result } from "../result";
 import { fxSeriesForHoldings, planHistoryFetches, type ScopedHolding } from "./historyFetchPlan";
+import { fetchHistorySequential } from "./historyProviders";
 import type { QuoteFetch } from "./priceProviders";
-import { fetchYahooHistorySequential } from "./yahooHistory";
 
 export const DEFAULT_BENCHMARK_SYMBOL = "XEQT.TO";
 export { USD_CAD_HISTORY_SYMBOL } from "./historyFetchPlan";
 
 export const HISTORY_DIVIDENDS_NOTE =
-	"Returns use Yahoo adjusted close, which includes reinvested dividends where Yahoo provides them.";
+	"Returns use adjusted close (Twelve Data for US listings, Yahoo for Canadian listings), " +
+	"which includes reinvested dividends where the provider supplies them.";
 
 export type HistoryResponsePayload = PortfolioHistoryResult & {
 	range: HistoryRange;
@@ -30,7 +31,7 @@ export async function buildPortfolioHistory(
 	if (plan.ok === false) {
 		return plan;
 	}
-	const fetched = await fetchYahooHistorySequential(plan.value.fetchList, range, quoteFetch, now);
+	const fetched = await fetchHistorySequential(plan.value.fetchList, range, quoteFetch, now);
 	if (fetched.ok === false) {
 		return fetched;
 	}

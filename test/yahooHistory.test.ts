@@ -2,16 +2,9 @@ import { afterEach, describe, expect, test } from "vitest";
 import { parseHistoryRange } from "../src/historyRange";
 import type { QuoteFetch } from "../src/server/priceProviders";
 import { clearYahooCooldownForTests, isYahooOnCooldown, YAHOO_COOLDOWN_MS } from "../src/server/priceProviders";
-import {
-	clearHistoryCacheForTests,
-	fetchYahooHistory,
-	HISTORY_CACHE_TTL_MS,
-	historyCacheKey,
-	parseYahooHistoryChart,
-} from "../src/server/yahooHistory";
+import { fetchYahooHistoryNetwork, parseYahooHistoryChart } from "../src/server/yahooHistory";
 
 afterEach(() => {
-	clearHistoryCacheForTests();
 	clearYahooCooldownForTests();
 });
 
@@ -71,28 +64,11 @@ describe("parseYahooHistoryChart", () => {
 	});
 });
 
-describe("fetchYahooHistory", () => {
-	test("uses cache within TTL and keys by symbol and range", async () => {
-		let calls = 0;
-		const fetch: QuoteFetch = (): Promise<Response> => {
-			calls = calls + 1;
-			return Promise.resolve(new Response(JSON.stringify(chartBody([1_704_192_000], [42])), { status: 200 }));
-		};
-		const now = 1_000_000;
-		expect(historyCacheKey("nvda", "1Y")).toBe("NVDA|1Y");
-		const first = await fetchYahooHistory("NVDA", "1Y", fetch, now);
-		const second = await fetchYahooHistory("NVDA", "1Y", fetch, now + HISTORY_CACHE_TTL_MS - 1);
-		expect(first.ok && second.ok).toBe(true);
-		expect(calls).toBe(1);
-		const third = await fetchYahooHistory("NVDA", "1Y", fetch, now + HISTORY_CACHE_TTL_MS + 1);
-		expect(third.ok).toBe(true);
-		expect(calls).toBe(2);
-	});
-
+describe("fetchYahooHistoryNetwork", () => {
 	test("429 sets cooldown and surfaces error", async () => {
 		const now = 5_000_000;
 		const fetch: QuoteFetch = (): Promise<Response> => Promise.resolve(new Response("", { status: 429 }));
-		const result = await fetchYahooHistory("NVDA", "3M", fetch, now);
+		const result = await fetchYahooHistoryNetwork("NVDA", "3M", fetch, now);
 		expect(result.ok).toBe(false);
 		if (result.ok) {
 			return;
@@ -104,7 +80,7 @@ describe("fetchYahooHistory", () => {
 
 	test("failed symbol history is not treated as zero prices", async () => {
 		const fetch: QuoteFetch = (): Promise<Response> => Promise.resolve(new Response("gone", { status: 404 }));
-		const result = await fetchYahooHistory("NOPE", "1M", fetch);
+		const result = await fetchYahooHistoryNetwork("NOPE", "1M", fetch, 0);
 		expect(result.ok).toBe(false);
 	});
 });

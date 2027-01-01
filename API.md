@@ -79,6 +79,18 @@ Transaction history in order. Every entry includes `account`. Buys include `pric
 
 * Success: `200` with an array of transaction objects.
 
+### GET /history
+
+Hypothetical portfolio value in **CAD** over a selected range: today's share counts valued at each past trading day's adjusted close (not reconstructed from dated transactions). Holdings are read **server-side**; the client must not send holdings.
+
+* Query parameters:
+  * `range` (required): `1M`, `3M`, `6M`, `YTD`, `1Y`, or `5Y`.
+  * `benchmark` (optional): ticker for the comparison line, default `XEQT.TO`. The benchmark series is normalized to the same starting value as the portfolio.
+  * `account` (optional): `TFSA`, `FHSA`, or `NON_REGISTERED` to limit holdings to one account.
+* Success: `200` with `dates`, `portfolioValues`, `benchmarkValues`, `effectiveStartDate`, `chartStartNote`, `stats` (total/benchmark/excess return %, annualized volatility, max drawdown %, best/worst day), `holdings` (per-symbol contribution to total return %), `range`, `benchmark`, and `dividendsNote`.
+* Provider routing per symbol (sequential fetch list, no parallel requests): fresh **history cache** (6 hours per `SYMBOL|range`); then **Twelve Data** daily `time_series` with `adjust=all` when `TWELVE_DATA_API_KEY` is set, the symbol is not a Canadian listing (`.TO`/`.V`), and the Twelve Data credit window allows one more call; otherwise **Yahoo** chart history (including all Canadian listings and fallbacks). Failures are not cached. If any required symbol cannot be loaded, the whole request fails with `400` and an `{ error }` body naming the problem (missing history is never treated as a zero price).
+* Errors: `400` for invalid `range` or missing history; `404` without a portfolio.
+
 ### GET /prices
 
 Fetches delayed market quotes for comma-separated tickers (`symbols=NVDA,MSFT`, `COPP.TO`, or `USDCAD=X`). Symbols are deduplicated server-side. Successful quotes are cached in memory (30 minutes for `.TO`/`.V`, five minutes for other symbols).

@@ -6,20 +6,6 @@ import { parseYahooHistoryChartBody } from "./yahooHistoryParse";
 
 export type { HistoryPoint } from "../historyTypes";
 
-export const HISTORY_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
-
-type CacheEntry = { fetchedAt: number; points: HistoryPoint[] };
-
-const historyCache = new Map<string, CacheEntry>();
-
-export function historyCacheKey(symbol: string, range: HistoryRange): string {
-	return symbol.toUpperCase() + "|" + range;
-}
-
-export function clearHistoryCacheForTests(): void {
-	historyCache.clear();
-}
-
 function chartHistoryUrl(symbol: string, range: HistoryRange): string {
 	const encoded = encodeURIComponent(symbol);
 	return (
@@ -31,7 +17,7 @@ export function parseYahooHistoryChart(body: unknown, symbol: string): Result<Hi
 	return parseYahooHistoryChartBody(body, symbol);
 }
 
-async function fetchYahooHistoryUncached(
+export async function fetchYahooHistoryNetwork(
 	symbol: string,
 	range: HistoryRange,
 	quoteFetch: QuoteFetch,
@@ -56,43 +42,4 @@ async function fetchYahooHistoryUncached(
 	} catch (error) {
 		return { ok: false, error: "could not fetch history for " + symbol + ": " + String(error) };
 	}
-}
-
-export async function fetchYahooHistory(
-	symbol: string,
-	range: HistoryRange,
-	quoteFetch: QuoteFetch,
-	now: number = Date.now(),
-): Promise<Result<HistoryPoint[], string>> {
-	const key = historyCacheKey(symbol, range);
-	const cached = historyCache.get(key);
-	if (cached !== undefined && now - cached.fetchedAt < HISTORY_CACHE_TTL_MS) {
-		return { ok: true, value: cached.points.map((point) => ({ ...point })) };
-	}
-	const fetched = await fetchYahooHistoryUncached(symbol, range, quoteFetch, now);
-	if (fetched.ok === false) {
-		return fetched;
-	}
-	historyCache.set(key, { fetchedAt: now, points: fetched.value.map((point) => ({ ...point })) });
-	return fetched;
-}
-
-export async function fetchYahooHistorySequential(
-	symbols: string[],
-	range: HistoryRange,
-	quoteFetch: QuoteFetch,
-	now: number,
-	index = 0,
-	accumulator: Map<string, HistoryPoint[]> = new Map(),
-): Promise<Result<Map<string, HistoryPoint[]>, string>> {
-	if (index >= symbols.length) {
-		return { ok: true, value: accumulator };
-	}
-	const symbol = symbols[index];
-	const fetched = await fetchYahooHistory(symbol, range, quoteFetch, now);
-	if (fetched.ok === false) {
-		return fetched;
-	}
-	accumulator.set(symbol, fetched.value);
-	return await fetchYahooHistorySequential(symbols, range, quoteFetch, now, index + 1, accumulator);
 }
