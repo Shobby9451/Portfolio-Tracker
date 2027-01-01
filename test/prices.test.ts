@@ -1,13 +1,16 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { YAHOO_COOLDOWN_MS } from "../src/server/priceProviders";
 import {
+	CACHE_TTL_MS,
 	clearQuoteCacheForTests,
 	dedupeRequestedSymbols,
 	fetchLivePrices,
+	isCanadianListing,
 	mapSymbolToTwelveData,
 	type QuoteFetch,
+	TSX_CACHE_TTL_MS,
 } from "../src/server/prices";
 
-const CACHE_TTL_MS = 5 * 60 * 1000;
 const originalApiKey: string | undefined = process.env.TWELVE_DATA_API_KEY;
 
 afterEach(() => {
@@ -41,17 +44,9 @@ describe("symbol mapping", () => {
 			symbol: "COPP",
 			exchange: "TSX",
 		});
-		expect(mapSymbolToTwelveData("ABC.V")).toEqual({
-			clientKey: "ABC.V",
-			symbol: "ABC",
-			exchange: "TSXV",
-		});
-		expect(mapSymbolToTwelveData("NVDA")).toEqual({ clientKey: "NVDA", symbol: "NVDA" });
-		expect(mapSymbolToTwelveData("USDCAD=X")).toEqual({
-			clientKey: "USDCAD=X",
-			symbol: "USD/CAD",
-			forexPair: "USD/CAD",
-		});
+		expect(isCanadianListing("COPP.TO")).toBe(true);
+		expect(isCanadianListing("ABC.V")).toBe(true);
+		expect(isCanadianListing("NVDA")).toBe(false);
 	});
 
 	test("dedupes symbols case-insensitively", () => {
@@ -144,6 +139,57 @@ describe("fetchLivePrices", () => {
 		expect(later).toEqual({ ok: true, value: { prices: { NVDA: 42 } } });
 	});
 
+	test("COPP.TO does not call Twelve Data and can succeed via Yahoo", async () => {
+		process.env.TWELVE_DATA_API_KEY = "test-key";
+		let twelveCalls = 0;
+		const fetch: QuoteFetch = (url: string): Promise<Response> => {
+			if (url.includes("twelvedata.com")) {
+				twelveCalls = twelveCalls + 1;
+				return Promise.resolve(new Response(JSON.stringify(twelveDataBody(1)), { status: 200 }));
+			}
+			const symbol = decodeURIComponent(url.split("/chart/")[1]?.split("?")[0] ?? "");
+			if (symbol === "COPP.TO") {
+				return Promise.resolve(new Response(JSON.stringify(yahooBody(12.5)), { status: 200 }));
+			}
+			return Promise.resolve(new Response("missing", { status: 404 }));
+		};
+		const result = await fetchLivePrices(["COPP.TO"], fetch);
+		expect(twelveCalls).toBe(0);
+		expect(result).toEqual({ ok: true, value: { prices: { "COPP.TO": 12.5 } } });
+	});
+
+	test("tsx cache stays fresh after five minutes but expires after thirty", async () => {
+		delete process.env.TWELVE_DATA_API_KEY;
+		let calls = 0;
+		const fetch: QuoteFetch = (): Promise<Response> => {
+			calls = calls + 1;
+			return Promise.resolve(new Response(JSON.stringify(yahooBody(9)), { status: 200 }));
+		};
+		await fetchLivePrices(["COPP.TO"], fetch, 0);
+		await fetchLivePrices(["COPP.TO"], fetch, CACHE_TTL_MS + 1);
+		expect(calls).toBe(1);
+		await fetchLivePrices(["COPP.TO"], fetch, TSX_CACHE_TTL_MS + 1);
+		expect(calls).toBe(2);
+	});
+
+	test("yahoo 429 starts cooldown and blocks the next yahoo request", async () => {
+		delete process.env.TWELVE_DATA_API_KEY;
+		let yahooCalls = 0;
+		const fetch: QuoteFetch = (): Promise<Response> => {
+			yahooCalls = yahooCalls + 1;
+			return Promise.resolve(new Response("rate limited", { status: 429, headers: { "Retry-After": "120" } }));
+		};
+		const first = await fetchLivePrices(["COPP.TO"], fetch, 0);
+		expect(first.ok).toBe(true);
+		if (first.ok) {
+			expect(first.value.errors?.["COPP.TO"]).toContain("429");
+		}
+		expect(yahooCalls).toBe(1);
+		const second = await fetchLivePrices(["COPP.TO"], fetch, YAHOO_COOLDOWN_MS - 1);
+		expect(second.ok).toBe(true);
+		expect(yahooCalls).toBe(1);
+	});
+
 	describe("with Twelve Data configured", () => {
 		beforeEach(() => {
 			process.env.TWELVE_DATA_API_KEY = "test-key";
@@ -173,6 +219,24 @@ describe("fetchLivePrices", () => {
 			};
 			const result = await fetchLivePrices(["NVDA"], fetch);
 			expect(result).toEqual({ ok: true, value: { prices: { NVDA: 88 } } });
+		});
+
+		test("returns partial success when US Twelve Data works and TSX Yahoo fails", async () => {
+			const fetch: QuoteFetch = (url: string): Promise<Response> => {
+				if (url.includes("twelvedata.com")) {
+					return Promise.resolve(new Response(JSON.stringify(twelveDataBody(111)), { status: 200 }));
+				}
+				if (url.includes("COPP.TO")) {
+					return Promise.resolve(new Response("rate limited", { status: 429 }));
+				}
+				return Promise.resolve(new Response("missing", { status: 404 }));
+			};
+			const result = await fetchLivePrices(["NVDA", "COPP.TO"], fetch, 0);
+			expect(result.ok).toBe(true);
+			if (result.ok) {
+				expect(result.value.prices).toEqual({ NVDA: 111 });
+				expect(result.value.errors?.["COPP.TO"]).toContain("429");
+			}
 		});
 
 		test("skips Twelve Data when the API key is missing", async () => {

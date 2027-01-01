@@ -36,7 +36,7 @@ export type MutationHost = {
 	showMessage(text: string): void;
 	clearMessage(): void;
 	setPortfolioSectionsVisible(visible: boolean): void;
-	setLivePricesNoteVisible(visible: boolean): void;
+	setLivePricesNote(message: string | null): void;
 	syncPriceInputsPreserveValues(): void;
 	renderOverview(): void;
 	closeHoldingDetail(): void;
@@ -100,26 +100,34 @@ export function applyPricesToInputs(host: MutationHost, prices: Prices): void {
 	}
 }
 
+export function livePricesNoteForPartial(errors: Record<string, string> | undefined): string | null {
+	if (errors === undefined || Object.keys(errors).length === 0) {
+		return null;
+	}
+	return "Live price unavailable for " + Object.keys(errors).join(", ") + "; enter manual prices for those symbols.";
+}
+
 export async function tryAutoFetchLivePrices(host: MutationHost): Promise<boolean> {
 	if (host.holdings.length === 0) {
-		host.setLivePricesNoteVisible(false);
+		host.setLivePricesNote(null);
 		return false;
 	}
 	const quoted = await getLivePrices(
 		host.fetchLike,
 		host.holdings.map((holding) => holding.symbol),
 	);
-	if (quoted.ok === false) {
-		host.setLivePricesNoteVisible(true);
+	if (quoted.ok === false || Object.keys(quoted.value.prices).length === 0) {
+		host.setLivePricesNote("Live prices unavailable; showing manual prices.");
 		return false;
 	}
-	applyPricesToInputs(host, quoted.value);
+	applyPricesToInputs(host, quoted.value.prices);
 	const fx = await getUsdCadRate(host.fetchLike);
 	if (fx.ok === true) {
 		host.el.fxRateInput.value = String(fx.value);
 	}
-	host.setLivePricesNoteVisible(false);
-	return true;
+	const partialNote = livePricesNoteForPartial(quoted.value.errors);
+	host.setLivePricesNote(partialNote ?? null);
+	return partialNote === null;
 }
 
 export async function recalculateDashboard(host: MutationHost, showErrors: boolean): Promise<void> {

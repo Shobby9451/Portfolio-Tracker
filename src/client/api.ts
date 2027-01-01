@@ -6,6 +6,7 @@ export type {
 	FetchLike,
 	HoldingData,
 	HoldingReturn,
+	LivePricesResponse,
 	PerHoldingReturnData,
 	Prices,
 	TransactionData,
@@ -30,6 +31,7 @@ import type {
 	FetchLike,
 	HoldingData,
 	HoldingReturn,
+	LivePricesResponse,
 	PerHoldingReturnData,
 	Prices,
 } from "./apiTypes";
@@ -142,7 +144,23 @@ export async function getPerHoldingReturns(
 	return toPerHoldingReturnList(body.value);
 }
 
-export async function getLivePrices(fetchLike: FetchLike, symbols: string[]): Promise<Result<Prices, string>> {
+function optionalStringRecord(value: unknown): Record<string, string> | undefined {
+	if (typeof value !== "object" || value === null) {
+		return undefined;
+	}
+	const record: Record<string, string> = {};
+	for (const [key, entry] of Object.entries(value)) {
+		if (typeof entry === "string") {
+			record[key] = entry;
+		}
+	}
+	return Object.keys(record).length > 0 ? record : undefined;
+}
+
+export async function getLivePrices(
+	fetchLike: FetchLike,
+	symbols: string[],
+): Promise<Result<LivePricesResponse, string>> {
 	if (symbols.length === 0) {
 		return { ok: false, error: "at least one symbol is required" };
 	}
@@ -162,7 +180,7 @@ export async function getLivePrices(fetchLike: FetchLike, symbols: string[]): Pr
 	if (Object.keys(parsed.value).length === 0) {
 		return { ok: false, error: "no live prices returned" };
 	}
-	return parsed;
+	return { ok: true, value: { prices: parsed.value, errors: optionalStringRecord(fields.errors) } };
 }
 
 export async function getUsdCadRate(fetchLike: FetchLike): Promise<Result<number, string>> {
@@ -170,7 +188,7 @@ export async function getUsdCadRate(fetchLike: FetchLike): Promise<Result<number
 	if (quoted.ok === false) {
 		return quoted;
 	}
-	const rate = quoted.value["USDCAD=X"];
+	const rate = quoted.value.prices["USDCAD=X"];
 	if (rate === undefined || Number.isNaN(rate) || rate <= 0) {
 		return { ok: false, error: "could not read USD/CAD rate from quote" };
 	}

@@ -14,6 +14,9 @@ const TWELVE_DATA_CREDIT_LIMIT = 8;
 const TWELVE_DATA_BASE = "https://api.twelvedata.com/price";
 const twelveDataCallTimes: number[] = [];
 
+export const YAHOO_COOLDOWN_MS = 15 * 60 * 1000;
+const yahooCooldownUntil = new Map<string, number>();
+
 export function readTwelveDataApiKey(): string | undefined {
 	const value = process.env.TWELVE_DATA_API_KEY?.trim();
 	if (value === undefined || value === "") {
@@ -24,6 +27,36 @@ export function readTwelveDataApiKey(): string | undefined {
 
 export function clearTwelveDataRateLimitForTests(): void {
 	twelveDataCallTimes.length = 0;
+}
+
+export function clearYahooCooldownForTests(): void {
+	yahooCooldownUntil.clear();
+}
+
+export function isYahooOnCooldown(clientKey: string, now: number): boolean {
+	const until = yahooCooldownUntil.get(clientKey);
+	return until !== undefined && until > now;
+}
+
+function parseRetryAfterMs(header: string | null, now: number): number | undefined {
+	if (header === null || header.trim() === "") {
+		return undefined;
+	}
+	const asSeconds = Number(header);
+	if (Number.isFinite(asSeconds) && asSeconds >= 0) {
+		return asSeconds * 1000;
+	}
+	const asDate = Date.parse(header);
+	if (Number.isFinite(asDate)) {
+		return Math.max(0, asDate - now);
+	}
+	return undefined;
+}
+
+function startYahooCooldown(clientKey: string, now: number, retryAfterHeader: string | null): void {
+	const retryMs = parseRetryAfterMs(retryAfterHeader, now);
+	const duration = Math.max(YAHOO_COOLDOWN_MS, retryMs ?? 0);
+	yahooCooldownUntil.set(clientKey, now + duration);
 }
 
 function pruneTwelveDataCredits(now: number): void {
@@ -88,11 +121,22 @@ export function parseYahooChart(body: unknown, symbol: string): Result<number, s
 	return { ok: true, value: price };
 }
 
-export async function fetchYahooPrice(clientKey: string, quoteFetch: QuoteFetch): Promise<Result<number, string>> {
+export async function fetchYahooPrice(
+	clientKey: string,
+	quoteFetch: QuoteFetch,
+	now: number,
+): Promise<Result<number, string>> {
+	if (isYahooOnCooldown(clientKey, now)) {
+		return { ok: false, error: "yahoo cooldown active for " + clientKey };
+	}
 	try {
 		const response = await quoteFetch(chartUrl(clientKey), {
 			headers: { "User-Agent": "portfolio-tracker/1.0 (education)" },
 		});
+		if (response.status === 429) {
+			startYahooCooldown(clientKey, now, response.headers.get("Retry-After"));
+			return { ok: false, error: "quote request for " + clientKey + " failed with status 429" };
+		}
 		if (response.ok === false) {
 			return { ok: false, error: "quote request for " + clientKey + " failed with status " + response.status };
 		}

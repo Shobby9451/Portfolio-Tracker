@@ -83,8 +83,13 @@ export class PortfolioPage implements MutationHost {
 		this.selectedAccount = account;
 	}
 
-	public setLivePricesNoteVisible(visible: boolean): void {
-		this.el.livePricesNote.hidden = !visible;
+	public setLivePricesNote(message: string | null): void {
+		if (message === null) {
+			this.el.livePricesNote.hidden = true;
+			return;
+		}
+		this.el.livePricesNote.textContent = message;
+		this.el.livePricesNote.hidden = false;
 	}
 
 	public readAccountFilter(): Account | undefined {
