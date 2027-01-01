@@ -187,4 +187,31 @@ describe("history cache", () => {
 		await fetchHistorySequential(["XEQT.TO", "XEQT.TO"], "1M", fetch, NOW);
 		expect(calls).toBe(1);
 	});
+
+	test("serves stale cache when TTL expired and providers fail", async () => {
+		delete process.env.TWELVE_DATA_API_KEY;
+		const good = (): Promise<Response> =>
+			Promise.resolve(new Response(yahooChart([1_704_192_000], [42]), { status: 200 }));
+		const fail: QuoteFetch = (): Promise<Response> => Promise.resolve(new Response("err", { status: 500 }));
+		const first = await fetchSymbolHistory("STALE", "1Y", good, NOW);
+		expect(first.ok).toBe(true);
+		if (first.ok === false) {
+			return;
+		}
+		expect(first.value[0].adjClose).toBe(42);
+		const second = await fetchSymbolHistory("STALE", "1Y", fail, NOW + HISTORY_CACHE_TTL_MS + 1);
+		expect(second.ok).toBe(true);
+		if (second.ok === false) {
+			return;
+		}
+		expect(second.value[0].adjClose).toBe(42);
+		await fetchSymbolHistory("STALE", "1Y", fail, NOW + HISTORY_CACHE_TTL_MS + 2);
+	});
+
+	test("propagates error when providers fail and no cache exists", async () => {
+		delete process.env.TWELVE_DATA_API_KEY;
+		const fail: QuoteFetch = (): Promise<Response> => Promise.resolve(new Response("err", { status: 500 }));
+		const result = await fetchSymbolHistory("NOCACHE", "1M", fail, NOW);
+		expect(result.ok).toBe(false);
+	});
 });

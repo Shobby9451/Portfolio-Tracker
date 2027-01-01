@@ -8,6 +8,33 @@ export function formatUtcDateYmd(year: number, month: number, day: number): stri
 	return String(year) + "-" + pad2(month) + "-" + pad2(day);
 }
 
+function daysInUtcMonth(year: number, month: number): number {
+	return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+function shiftUtcMonths(year: number, month: number, day: number, deltaMonths: number): string {
+	let targetYear = year;
+	let targetMonth = month + deltaMonths;
+	while (targetMonth <= 0) {
+		targetMonth = targetMonth + 12;
+		targetYear = targetYear - 1;
+	}
+	while (targetMonth > 12) {
+		targetMonth = targetMonth - 12;
+		targetYear = targetYear + 1;
+	}
+	const maxDay = daysInUtcMonth(targetYear, targetMonth);
+	const targetDay = Math.min(day, maxDay);
+	return formatUtcDateYmd(targetYear, targetMonth, targetDay);
+}
+
+function shiftUtcYears(year: number, month: number, day: number, deltaYears: number): string {
+	const targetYear = year - deltaYears;
+	const maxDay = daysInUtcMonth(targetYear, month);
+	const targetDay = Math.min(day, maxDay);
+	return formatUtcDateYmd(targetYear, month, targetDay);
+}
+
 export function utcTodayFromMs(now: number): string {
 	const date = new Date(now);
 	return formatUtcDateYmd(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
@@ -15,24 +42,21 @@ export function utcTodayFromMs(now: number): string {
 
 export function historyRangeStartDate(range: HistoryRange, now: number): string {
 	const date = new Date(now);
+	const year = date.getUTCFullYear();
+	const month = date.getUTCMonth() + 1;
+	const day = date.getUTCDate();
 	switch (range) {
 		case "YTD":
-			return formatUtcDateYmd(date.getUTCFullYear(), 1, 1);
+			return formatUtcDateYmd(year, 1, 1);
 		case "1M":
-			date.setUTCMonth(date.getUTCMonth() - 1);
-			break;
+			return shiftUtcMonths(year, month, day, -1);
 		case "3M":
-			date.setUTCMonth(date.getUTCMonth() - 3);
-			break;
+			return shiftUtcMonths(year, month, day, -3);
 		case "6M":
-			date.setUTCMonth(date.getUTCMonth() - 6);
-			break;
+			return shiftUtcMonths(year, month, day, -6);
 		case "1Y":
-			date.setUTCFullYear(date.getUTCFullYear() - 1);
-			break;
+			return shiftUtcYears(year, month, day, 1);
 		case "5Y":
-			date.setUTCFullYear(date.getUTCFullYear() - 5);
-			break;
+			return shiftUtcYears(year, month, day, 5);
 	}
-	return formatUtcDateYmd(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
 }

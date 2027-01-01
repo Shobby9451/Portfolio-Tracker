@@ -5,6 +5,7 @@ import {
 	clearHistoryCacheForTests,
 	HISTORY_CACHE_TTL_MS,
 	historyCacheKey,
+	readExpiredHistoryCache,
 	readHistoryCache,
 	writeHistoryCache,
 } from "./historyCache";
@@ -19,7 +20,7 @@ import { fetchYahooHistoryNetwork } from "./yahooHistory";
 
 export { clearHistoryCacheForTests, HISTORY_CACHE_TTL_MS, historyCacheKey };
 
-type HistoryProvider = "cache" | "twelve-data" | "yahoo";
+type HistoryProvider = "cache" | "stale" | "twelve-data" | "yahoo";
 
 function logHistorySource(clientKey: string, provider: HistoryProvider): void {
 	process.stdout.write("history " + clientKey + ": " + provider + "\n");
@@ -62,6 +63,11 @@ export async function fetchSymbolHistory(
 	}
 	const fetched = await fetchHistoryNetwork(clientKey, range, quoteFetch, now);
 	if (fetched.ok === false) {
+		const stale = readExpiredHistoryCache(clientKey, range);
+		if (stale !== undefined) {
+			logHistorySource(clientKey, "stale");
+			return { ok: true, value: stale };
+		}
 		return fetched;
 	}
 	writeHistoryCache(clientKey, range, now, fetched.value);
