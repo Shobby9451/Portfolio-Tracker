@@ -1,8 +1,5 @@
-import {
-	AUTO_PRICE_REFRESH_INTERVAL_MS,
-	isPriceFetchStale,
-} from "./priceRefresh";
 import { autoRefreshLivePrices, type MutationHost } from "./portfolioMutations";
+import { AUTO_PRICE_REFRESH_INTERVAL_MS, isPriceFetchStale } from "./priceRefresh";
 
 export type PriceRefreshController = {
 	stop: () => void;

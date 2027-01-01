@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { livePricesNoteForPartial } from "../src/client/portfolioMutations";
+import { livePricesNoteForPartial } from "../src/client/portfolioLivePrices";
 
 describe("livePricesNoteForPartial", () => {
 	test("names symbols that need manual prices", () => {
