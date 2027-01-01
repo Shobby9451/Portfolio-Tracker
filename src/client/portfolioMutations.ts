@@ -56,6 +56,7 @@ export type MutationHost = {
 	readFxRate(): number | undefined;
 	readAccountFilter(): Account | undefined;
 	refreshContributionRoom(): Promise<void>;
+	refreshPortfolioHistory(): Promise<void>;
 };
 
 export async function refreshHoldings(host: MutationHost): Promise<void> {
@@ -139,6 +140,7 @@ export async function afterPortfolioMutation(host: MutationHost): Promise<void> 
 		return;
 	}
 	await refreshDashboardAfterDataChange(host);
+	await host.refreshPortfolioHistory();
 }
 
 export async function createPortfolioAction(host: MutationHost): Promise<void> {
@@ -151,6 +153,7 @@ export async function createPortfolioAction(host: MutationHost): Promise<void> {
 			host.renderOverview();
 			await refreshDashboardAfterDataChange(host);
 			await host.refreshContributionRoom();
+			await host.refreshPortfolioHistory();
 			return;
 		}
 		host.showMessage(result.error);
@@ -162,6 +165,7 @@ export async function createPortfolioAction(host: MutationHost): Promise<void> {
 	await refreshTransactions(host);
 	host.renderOverview();
 	await host.refreshContributionRoom();
+	await host.refreshPortfolioHistory();
 }
 
 export async function buyAction(

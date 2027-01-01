@@ -6,6 +6,7 @@ import {
 	putContributionStartingRoom,
 } from "./contributionRoutes";
 import { fail, type HttpRequest, type HttpResponse, type Route, respond } from "./framework/router";
+import { getPortfolioHistory } from "./historyRoutes";
 import {
 	getLivePrices,
 	getPerHoldingReturns,
@@ -47,6 +48,7 @@ export const routes: Route<AppService>[] = [
 	{ method: "GET", pattern: "/returns/per-holding", handler: getPerHoldingReturns },
 	{ method: "GET", pattern: "/transactions", handler: getTransactions },
 	{ method: "GET", pattern: "/prices", handler: getLivePrices },
+	{ method: "GET", pattern: "/history", handler: getPortfolioHistory },
 	{ method: "GET", pattern: "/contribution-room", handler: getContributionRoom },
 	{ method: "PUT", pattern: "/contribution-room/starting-room", handler: putContributionStartingRoom },
 	{ method: "POST", pattern: "/contribution-room/events", handler: postContributionEvent },

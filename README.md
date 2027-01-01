@@ -24,6 +24,7 @@ You can enter current prices yourself or pull delayed quotes through the server,
 - Keep a chronological buy/sell history
 - Save holdings and transactions to disk and restore them on restart
 - Fetch delayed live quotes for your holdings (`GET /prices`) and fill the price fields in one click
+- Chart **hypothetical** history: today's share counts valued at past adjusted closes (CAD), with benchmark comparison (`GET /history`). This is not actual performance because trades have no dates. Returns on that chart use Yahoo **adjusted close**, which includes reinvested dividends where Yahoo provides them.
 
 ## How the numbers work
 

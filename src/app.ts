@@ -1,1 +1,2 @@
-export { PortfolioPage, wire } from "./client/portfolioPage";
+export { PortfolioPage } from "./client/portfolioPage";
+export { wire } from "./client/portfolioPageWire";
